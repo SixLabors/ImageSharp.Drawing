@@ -112,3 +112,161 @@ Version 2.0. The full license text is available in the gs1-syntax-dictionary
 repository LICENSE file.
 
 ================================================================================
+
+RichTextKit (https://github.com/toptensoftware/RichTextKit)
+License: Apache-2.0
+
+The Unicode bidirectional algorithm in src/ImageSharp.Drawing/Svg/Text/Bidi is
+a temporary copy of the internal implementation of SixLabors.Fonts 3.2.1
+(src/SixLabors.Fonts/Unicode/BidiAlgorithm.cs and the types it needs).
+SixLabors.Fonts has the same owner and license as this software. Its
+src/SixLabors.Fonts/Unicode/README.md names RichTextKit among the sources of
+its Unicode code, so this notice applies to the copied files.
+
+Copyright (c) 2019-2020 Topten Software. All Rights Reserved.
+
+RichTextKit is distributed under the Apache License, Version 2.0. The full
+license text is available in the RichTextKit repository LICENSE file.
+
+================================================================================
+
+W3C specifications (https://www.w3.org/TR/filter-effects-1/, https://www.w3.org/TR/SVG11/, https://www.w3.org/TR/css-color-4/)
+License: W3C Software and Document License
+
+The feTurbulence filter primitive follows the reference code that the W3C
+specifications give for it: the random number generator, the lattice setup,
+the noise function, and the turbulence function of "Filter Effects Module
+Level 1" (section feTurbulence), with the gradient normalization of
+"Scalable Vector Graphics (SVG) 1.1 (Second Edition)" (chapter Filter
+Effects). The code was translated to C# and changed to compute four channels
+at a time.
+See also: src/ImageSharp.Drawing/Svg/Filters/SvgFeTurbulence.cs
+
+This software includes material copied from or derived from Filter Effects
+Module Level 1 (https://www.w3.org/TR/filter-effects-1/) and Scalable Vector
+Graphics (SVG) 1.1 (Second Edition) (https://www.w3.org/TR/SVG11/).
+Copyright (c) 2018 and 2011 World Wide Web Consortium.
+https://www.w3.org/copyright/software-license-2023/
+
+The conversions between CSS color spaces follow the sample code of "CSS Color
+Module Level 4" (section "Sample code for Color Conversions"): the white
+points, the conversion matrices, and the transfer functions. The code was
+translated to C#.
+See also: src/ImageSharp.Drawing/Svg/Parsing/SvgCssColor.cs
+
+This software includes material copied from or derived from CSS Color Module
+Level 4 (https://www.w3.org/TR/css-color-4/).
+Copyright (c) 2026 World Wide Web Consortium.
+https://www.w3.org/copyright/software-license-2023/
+
+The full license text is available at
+https://www.w3.org/copyright/software-license-2023/.
+
+================================================================================
+
+Jint (https://github.com/sebastienros/jint)
+License: BSD-2-Clause
+
+Portions of this software were adapted from the CSS tokenizer and the CSS
+syntax parser of the Jint project, including tokenization, escape, string,
+URL, and comment handling, and the rule and declaration error recovery.
+See also:
+  - src/ImageSharp.Drawing/Svg/Css/SvgCssTokenizer.cs
+  - src/ImageSharp.Drawing/Svg/Css/SvgCssParser.cs
+
+Copyright (c) 2013, Sebastien Ros
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+================================================================================
+
+Test and benchmark input files
+================================================================================
+
+The files below are inputs for tests and benchmarks under tests/Images/Input/Svg.
+They are not part of the SixLabors.ImageSharp.Drawing package. Each folder holds
+a copy of the license of its files.
+
+================================================================================
+
+Feather (https://github.com/feathericons/feather)
+License: MIT
+
+24 icons from the feather-icons 4.29.2 npm package, unchanged.
+Location: tests/Images/Input/Svg/Icons/Feather
+
+tests/Images/Input/Svg/Icons/icon-sheet-synthetic.svg is derived from these
+icons: it holds each of them as a symbol and draws the symbols in a grid.
+
+Copyright (c) 2013-2023 Cole Bemis
+
+Feather is distributed under the MIT License. The full license text is in
+tests/Images/Input/Svg/Icons/Feather/LICENSE.
+
+================================================================================
+
+Bootstrap Icons (https://github.com/twbs/icons)
+License: MIT
+
+16 icons from the bootstrap-icons 1.13.2 npm package, unchanged.
+Location: tests/Images/Input/Svg/Icons/Bootstrap
+
+tests/Images/Input/Svg/Icons/icon-sheet-synthetic.svg is derived from these
+icons: it holds each of them as a symbol and draws the symbols in a grid.
+
+Copyright (c) 2019-2024 The Bootstrap Authors
+
+Bootstrap Icons are distributed under the MIT License. The full license text
+is in tests/Images/Input/Svg/Icons/Bootstrap/LICENSE.
+
+================================================================================
+
+Fluent Emoji (https://github.com/microsoft/fluentui-emoji)
+License: MIT
+
+Two "Color" style emoji from commit 1ffb34c752ecf5d402f04cfb4b392c77f57c54bc.
+Location: tests/Images/Input/Svg/Illustrations
+  - fluent-moose.svg: assets/Moose/Color/moose_color.svg, unchanged.
+  - fluent-soft-ice-cream.svg: assets/Soft ice cream/Color/soft_ice_cream_color.svg,
+    modified: the blurred highlight group and its filter definition are removed.
+
+Copyright (c) Microsoft Corporation.
+
+Fluent Emoji is distributed under the MIT License. The full license text is in
+tests/Images/Input/Svg/Illustrations/LICENSE-Fluent-Emoji.
+
+================================================================================
+
+Carbon Design System pictograms (https://github.com/carbon-design-system/carbon)
+License: Apache-2.0
+
+One pictogram source file from the @carbon/pictograms 12.88.0 npm package
+(src/svg/crab.svg), unchanged.
+Location: tests/Images/Input/Svg/DesignTool/carbon-crab.svg
+
+Copyright 2015 IBM Corp.
+
+The Carbon pictograms are distributed under the Apache License, Version 2.0.
+The full license text is in tests/Images/Input/Svg/DesignTool/LICENSE-Carbon.
+
+================================================================================

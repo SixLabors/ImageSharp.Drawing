@@ -5,6 +5,9 @@ using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+using SixLabors.ImageSharp.Memory;
 
 namespace SixLabors.ImageSharp.Drawing.Processing;
 
@@ -288,13 +291,59 @@ public abstract class ImageBrush : Brush
     {
         if (this.UntypedImage is Image<TPixel> image)
         {
-            return new ImageBrushRenderer<TPixel>(configuration, options, canvasWidth, image, region, this.SourceRegion, this.Offset, this.WrapX, this.WrapY);
+            return new ImageBrushRenderer<TPixel>(
+                configuration,
+                options,
+                canvasWidth,
+                image.Frames.RootFrame.PixelBuffer,
+                image.Bounds,
+                region,
+                this.SourceRegion,
+                this.Offset,
+                this.WrapX,
+                this.WrapY);
         }
 
         // This will never be hit as the brush is always normalized by the drawing canvas
         // but we do it to satisfy the type system.
         ThrowIfInvalidImagePixelFormat();
         return null;
+    }
+
+    /// <summary>
+    /// Creates the renderer that an <see cref="ImageBrush{TPixel}"/> of an image with the pixels of a buffer, its whole
+    /// bounds as the source region, an offset, and <see cref="WrapMode.Repeat"/> on both axes would create, without the
+    /// image. The backend writes the processed pixels of an apply barrier back with it.
+    /// </summary>
+    /// <typeparam name="TPixel">The pixel format.</typeparam>
+    /// <param name="configuration">The configuration instance to use when performing operations.</param>
+    /// <param name="options">The graphics options.</param>
+    /// <param name="canvasWidth">The canvas width for the current render pass.</param>
+    /// <param name="pixels">The source pixels. The buffer must stay alive while the renderer is used.</param>
+    /// <param name="region">The region of the target that the brush draws to.</param>
+    /// <param name="offset">An offset to apply to the texture while drawing.</param>
+    /// <returns>The renderer.</returns>
+    internal static BrushRenderer<TPixel> CreateRenderer<TPixel>(
+        Configuration configuration,
+        GraphicsOptions options,
+        int canvasWidth,
+        Buffer2D<TPixel> pixels,
+        RectangleF region,
+        Point offset)
+        where TPixel : unmanaged, IPixel<TPixel>
+    {
+        Rectangle bounds = new(0, 0, pixels.Width, pixels.Height);
+        return new ImageBrushRenderer<TPixel>(
+            configuration,
+            options,
+            canvasWidth,
+            pixels,
+            bounds,
+            region,
+            bounds,
+            offset,
+            WrapMode.Repeat,
+            WrapMode.Repeat);
     }
 
     [DoesNotReturn]
@@ -309,7 +358,56 @@ public abstract class ImageBrush : Brush
     private sealed class ImageBrushRenderer<TPixel> : BrushRenderer<TPixel>
         where TPixel : unmanaged, IPixel<TPixel>
     {
-        private readonly ImageFrame<TPixel> sourceFrame;
+        /// <summary>
+        /// The bit pattern of a coverage value of exactly one. Comparing the bits finds full coverage
+        /// with the vectorized integer search of the runtime.
+        /// </summary>
+        private const int FullCoverageBits = 0x3F800000;
+
+        /// <summary>
+        /// The shortest row for which the renderer looks for full-coverage runs. Shorter rows go to the
+        /// blender whole, because the search and the extra blender calls would cost more than they save.
+        /// </summary>
+        private const int MinimumSplitLength = 32;
+
+        /// <summary>
+        /// The shortest run of full coverage that the renderer copies directly.
+        /// </summary>
+        private const int MinimumCopyLength = 16;
+
+        /// <summary>
+        /// The number of pixels that the vector loops of <see cref="PixelBlender{TPixel}"/> process together.
+        /// See <see cref="ApplySplit"/> for why the renderer must split rows at multiples of it.
+        /// </summary>
+        private static readonly int BlendGroup = Vector512.IsHardwareAccelerated ? 4 : Vector256.IsHardwareAccelerated ? 2 : 1;
+
+        /// <summary>
+        /// Whether <typeparamref name="TPixel"/> stores each color channel as an unsigned integer of 8 bits with straight
+        /// alpha or no alpha, which the proof in <see cref="ApplySplit"/> needs.
+        /// </summary>
+        private static readonly bool Is8BitStraightAlphaFormat =
+            typeof(TPixel) == typeof(Rgba32)
+            || typeof(TPixel) == typeof(Bgra32)
+            || typeof(TPixel) == typeof(Argb32)
+            || typeof(TPixel) == typeof(Abgr32)
+            || typeof(TPixel) == typeof(Rgb24)
+            || typeof(TPixel) == typeof(Bgr24);
+
+        /// <summary>
+        /// The pixel of zeros, which source composition at full coverage writes for a transparent source pixel.
+        /// </summary>
+        private static readonly TPixel TransparentPixel = TPixel.FromScaledVector4(Vector4.Zero);
+
+        /// <summary>
+        /// The pixels of the source image.
+        /// </summary>
+        private readonly Buffer2D<TPixel> sourcePixels;
+
+        /// <summary>
+        /// Whether the renderer copies the source pixels of full-coverage runs instead of blending them; see
+        /// <see cref="ApplySplit"/>.
+        /// </summary>
+        private readonly bool copyFullCoverage;
 
         /// <summary>
         /// The region of the source image we will be using to draw from.
@@ -342,7 +440,8 @@ public abstract class ImageBrush : Brush
         /// <param name="configuration">The configuration instance to use when performing operations.</param>
         /// <param name="options">The graphics options.</param>
         /// <param name="canvasWidth">The canvas width for the current render pass.</param>
-        /// <param name="image">The image.</param>
+        /// <param name="sourcePixels">The pixels of the source image.</param>
+        /// <param name="sourceBounds">The bounds of the source image.</param>
         /// <param name="targetRegion">The region of the target image we will be drawing to.</param>
         /// <param name="sourceRegion">The region of the source image we will be using to source pixels to draw from.</param>
         /// <param name="offset">An offset to apply to the texture while drawing.</param>
@@ -352,7 +451,8 @@ public abstract class ImageBrush : Brush
             Configuration configuration,
             GraphicsOptions options,
             int canvasWidth,
-            Image<TPixel> image,
+            Buffer2D<TPixel> sourcePixels,
+            Rectangle sourceBounds,
             RectangleF targetRegion,
             RectangleF sourceRegion,
             Point offset,
@@ -360,13 +460,19 @@ public abstract class ImageBrush : Brush
             WrapMode wrapY)
             : base(configuration, options, canvasWidth)
         {
-            this.sourceFrame = image.Frames.RootFrame;
-            this.sourceRegion = Rectangle.Intersect(image.Bounds, (Rectangle)sourceRegion);
+            this.sourcePixels = sourcePixels;
+            this.sourceRegion = Rectangle.Intersect(sourceBounds, (Rectangle)sourceRegion);
             this.wrapX = wrapX;
             this.wrapY = wrapY;
 
             this.offsetY = (int)MathF.Floor(targetRegion.Top) + offset.Y;
             this.offsetX = (int)MathF.Floor(targetRegion.Left) + offset.X;
+
+            // Normal source composition at full opacity is the write-back of an apply barrier, and of any image drawn
+            // with Src. The blender is compared with the shared instance, as the solid brush does.
+            this.copyFullCoverage = Is8BitStraightAlphaFormat
+                && options.BlendPercentage == 1F
+                && ReferenceEquals(this.Blender, PixelBlenders<TPixel>.NormalSrc);
         }
 
         /// <summary>
@@ -383,7 +489,7 @@ public abstract class ImageBrush : Brush
                 if (TryWrap(x - this.offsetX, this.sourceRegion.Width, this.sourceRegion.X, this.wrapX, out int srcX)
                     && TryWrap(y - this.offsetY, this.sourceRegion.Height, this.sourceRegion.Y, this.wrapY, out int srcY))
                 {
-                    return this.sourceFrame[srcX, srcY];
+                    return this.sourcePixels[srcX, srcY];
                 }
 
                 // None wrap mode outside the source region samples as transparent.
@@ -405,9 +511,54 @@ public abstract class ImageBrush : Brush
             int baseX = x - this.offsetX;
             bool rowInRange = TryWrap(y - this.offsetY, this.sourceRegion.Height, this.sourceRegion.Y, this.wrapY, out int sourceY);
             Span<TPixel> sourceRow = rowInRange
-                ? this.sourceFrame.PixelBuffer.DangerousGetRowSpan(sourceY)
+                ? this.sourcePixels.DangerousGetRowSpan(sourceY)
                 : default;
 
+            if (rowInRange && baseX >= 0 && baseX <= this.sourceRegion.Width - scanline.Length)
+            {
+                // Every coordinate of the span lies inside the region, where each wrap mode maps a coordinate c to
+                // c + regionStart (TryWrap), so the span reads one run of the source row.
+                scanline.CopyTo(coverageSpan);
+                sourceRow.Slice(baseX + this.sourceRegion.X, scanline.Length).CopyTo(overlaySpan);
+            }
+            else
+            {
+                this.GatherWrapped(sourceRow, rowInRange, baseX, scanline, coverageSpan, overlaySpan);
+            }
+
+            if (this.copyFullCoverage && destinationRow.Length >= MinimumSplitLength)
+            {
+                this.ApplySplit(destinationRow, overlaySpan, coverageSpan, workspace);
+                return;
+            }
+
+            this.Blender.BlendWithCoverage<TPixel>(
+                this.Configuration,
+                destinationRow,
+                destinationRow,
+                overlaySpan,
+                this.Options.BlendPercentage,
+                coverageSpan,
+                workspace.GetBlendScratch(scanline.Length, 3));
+        }
+
+        /// <summary>
+        /// Fills the coverage and the source pixels of a span pixel by pixel, through the wrap modes.
+        /// </summary>
+        /// <param name="sourceRow">The source row, or an empty span when the row is outside the region.</param>
+        /// <param name="rowInRange">Whether the row maps into the source region.</param>
+        /// <param name="baseX">The first coordinate of the span relative to the brush origin.</param>
+        /// <param name="scanline">The coverage of the span.</param>
+        /// <param name="coverageSpan">Receives the coverage, 0 where nothing is sampled.</param>
+        /// <param name="overlaySpan">Receives the source pixels.</param>
+        private void GatherWrapped(
+            Span<TPixel> sourceRow,
+            bool rowInRange,
+            int baseX,
+            ReadOnlySpan<float> scanline,
+            Span<float> coverageSpan,
+            Span<TPixel> overlaySpan)
+        {
             for (int i = 0; i < scanline.Length; i++)
             {
                 if (rowInRange && TryWrap(baseX + i, this.sourceRegion.Width, this.sourceRegion.X, this.wrapX, out int sourceX))
@@ -422,15 +573,163 @@ public abstract class ImageBrush : Brush
                     overlaySpan[i] = default;
                 }
             }
+        }
 
-            this.Blender.BlendWithCoverage<TPixel>(
+        /// <summary>
+        /// Copies the source pixels into the runs of full coverage and blends the rest of the row.
+        /// </summary>
+        /// <param name="destinationRow">The destination row slice to shade. A blend of the whole row covers this many pixels.</param>
+        /// <param name="overlay">The source pixel of each destination pixel, at least as long as <paramref name="destinationRow"/>.</param>
+        /// <param name="coverage">The coverage of each destination pixel, at least as long as <paramref name="destinationRow"/>.</param>
+        /// <param name="workspace">The worker-local scratch workspace for temporary blending buffers.</param>
+        /// <remarks>
+        /// <para>
+        /// The result is the same as one blend of the whole row, which <see cref="Apply"/> does otherwise, for two
+        /// reasons. The renderer takes this path only for normal source composition at amount 1 into a format with 8-bit
+        /// channels and straight alpha or no alpha.
+        /// </para>
+        /// <para>
+        /// A pixel of coverage exactly 1 gets the source pixel <c>s</c> when its alpha <c>sA</c> is above 0, and the
+        /// pixel of zeros when it is 0, for every backdrop. This is the proof of the solid brush for a clear
+        /// (<c>SolidBrush.FullCoverageSolidBrushRenderer.TryGetFullCoveragePixel</c>), applied to each pixel: the overload
+        /// of <c>PixelBlender.BlendWithCoverage</c> with a row of source pixels runs the operator and the coverage mix of
+        /// the overload with one color, pixel by pixel, in the same loops (ImageSharp 5.0.0-alpha.0.38,
+        /// <c>PixelBlenders.BlendWithCoverage</c>), and converts the source row with the same call
+        /// (<c>ToUnassociatedScaledVector4</c>). Source composition at amount 1 returns the source; the coverage mix at
+        /// coverage 1 gives an alpha within <c>2u</c> of <c>sA</c> and an associated color within <c>3u</c> of
+        /// <c>sA * s</c> (<c>u = 2^-24</c>), exactly +0 for <c>sA = 0</c>, and the division gives a color within
+        /// <c>5u / sA + u</c> of <c>s</c>, below 7.7e-5 for <c>sA</c> of at least 1/255. Half a level of an 8-bit
+        /// channel is 2e-3, so the conversion back returns the channels of <c>s</c>. A three-channel format reads every
+        /// pixel as opaque.
+        /// </para>
+        /// <para>
+        /// Every other pixel goes through the same blender loop as in a blend of the whole row: every piece that this
+        /// method blends starts at a multiple of <see cref="BlendGroup"/>, each piece but the last has a length that is a
+        /// multiple of it, and the last piece, which ends at the end of the row, is at least <see cref="BlendGroup"/>
+        /// pixels long or exactly one pixel long. The reasons are those of the split of the solid brush: the vector loop
+        /// of the blender covers the first <c>BlendGroup * floor(length / BlendGroup)</c> pixels of a call and can differ
+        /// from the scalar loop in the last bit, and a call of 2 or 3 pixels on a machine with 512-bit vectors takes the
+        /// 256-bit loop.
+        /// </para>
+        /// </remarks>
+        private void ApplySplit(
+            Span<TPixel> destinationRow,
+            ReadOnlySpan<TPixel> overlay,
+            ReadOnlySpan<float> coverage,
+            BrushWorkspace<TPixel> workspace)
+        {
+            int length = destinationRow.Length;
+            int group = BlendGroup;
+
+            // In a blend of the whole row, the pixels before vectorEnd take the vector loop and the rest the scalar loop.
+            int remainder = length % group;
+            int vectorEnd = length - remainder;
+
+            // A last piece of 2 or 3 pixels would take the 256-bit loop instead of the scalar loop, so then the
+            // copies stop one group before vectorEnd and leave that group to the last piece.
+            int copyLimit = remainder >= 2 ? vectorEnd - group : vectorEnd;
+
+            ReadOnlySpan<int> coverageBits = MemoryMarshal.Cast<float, int>(coverage[..length]);
+            int blendStart = 0;
+            int position = 0;
+            while (position < copyLimit)
+            {
+                int runStart = coverageBits[position..copyLimit].IndexOf(FullCoverageBits);
+                if (runStart < 0)
+                {
+                    break;
+                }
+
+                runStart += position;
+                int runLength = coverageBits[runStart..copyLimit].IndexOfAnyExcept(FullCoverageBits);
+                int runEnd = runLength < 0 ? copyLimit : runStart + runLength;
+                position = runEnd;
+
+                // Only whole groups are copied, so every blended piece starts at a multiple of the group.
+                int copyStart = runStart + ((group - (runStart % group)) % group);
+                int copyEnd = runEnd - (runEnd % group);
+                if (copyEnd - copyStart < MinimumCopyLength)
+                {
+                    continue;
+                }
+
+                if (copyStart > blendStart)
+                {
+                    this.BlendPiece(destinationRow, overlay, coverage, blendStart, copyStart, workspace);
+                }
+
+                for (int i = copyStart; i < copyEnd; i++)
+                {
+                    TPixel pixel = overlay[i];
+                    destinationRow[i] = IsTransparent(pixel) ? TransparentPixel : pixel;
+                }
+
+                blendStart = copyEnd;
+            }
+
+            if (blendStart < length)
+            {
+                this.BlendPiece(destinationRow, overlay, coverage, blendStart, length, workspace);
+            }
+        }
+
+        /// <summary>
+        /// Blends the pixels of a piece of the row with their coverage, as a blend of the whole row does.
+        /// </summary>
+        /// <param name="destinationRow">The destination row slice.</param>
+        /// <param name="overlay">The source pixels of the row.</param>
+        /// <param name="coverage">The coverage of the row.</param>
+        /// <param name="start">The first pixel of the piece.</param>
+        /// <param name="end">The pixel after the last pixel of the piece.</param>
+        /// <param name="workspace">The worker-local scratch workspace for temporary blending buffers.</param>
+        private void BlendPiece(
+            Span<TPixel> destinationRow,
+            ReadOnlySpan<TPixel> overlay,
+            ReadOnlySpan<float> coverage,
+            int start,
+            int end,
+            BrushWorkspace<TPixel> workspace)
+        {
+            Span<TPixel> destination = destinationRow[start..end];
+            this.Blender.BlendWithCoverage(
                 this.Configuration,
-                destinationRow,
-                destinationRow,
-                overlaySpan,
+                destination,
+                destination,
+                overlay[start..end],
                 this.Options.BlendPercentage,
-                coverageSpan,
-                workspace.GetBlendScratch(scanline.Length, 3));
+                coverage[start..end],
+                workspace.GetBlendScratch(end - start, 3));
+        }
+
+        /// <summary>
+        /// Returns whether a pixel of an admitted format has an alpha of 0. The formats without alpha are opaque.
+        /// </summary>
+        /// <param name="pixel">The pixel.</param>
+        /// <returns><see langword="true"/> if the alpha channel is 0.</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static bool IsTransparent(TPixel pixel)
+        {
+            if (typeof(TPixel) == typeof(Rgba32))
+            {
+                return Unsafe.As<TPixel, Rgba32>(ref pixel).A == 0;
+            }
+
+            if (typeof(TPixel) == typeof(Bgra32))
+            {
+                return Unsafe.As<TPixel, Bgra32>(ref pixel).A == 0;
+            }
+
+            if (typeof(TPixel) == typeof(Argb32))
+            {
+                return Unsafe.As<TPixel, Argb32>(ref pixel).A == 0;
+            }
+
+            if (typeof(TPixel) == typeof(Abgr32))
+            {
+                return Unsafe.As<TPixel, Abgr32>(ref pixel).A == 0;
+            }
+
+            return false;
         }
 
         /// <summary>

@@ -231,12 +231,38 @@ public sealed partial class DefaultDrawingBackend : IDrawingBackend
     {
         int requestedParallelism = configuration.MaxDegreeOfParallelism;
 
+        // A scene with layers or apply barriers runs one row loop per segment, and many segments
+        // hold a few small bands. Below the minimum of pixels per task that ImageSharp uses for
+        // its row loops, the bands run on the current thread, which saves waking the workers.
+        int partitionCount = ParallelExecutionHelper.GetPartitionCountForPixels(
+            requestedParallelism,
+            rows.Length,
+            (long)rows.Length * DefaultRasterizer.DefaultTileHeight * target.Region.Width);
+
+        if (partitionCount == 1)
+        {
+            WorkerState<TPixel> state = WorkerState<TPixel>.Rent(configuration.MemoryAllocator, target.Region.Width);
+            try
+            {
+                for (int rowIndex = 0; rowIndex < rows.Length; rowIndex++)
+                {
+                    ExecuteSceneRow(configuration, canvasWidth, scene, rows[rowIndex], target, state);
+                }
+            }
+            finally
+            {
+                WorkerState<TPixel>.Return(state);
+            }
+
+            return;
+        }
+
         // Each SceneRow owns one disjoint horizontal band of the target, so rows can execute in
         // parallel with no synchronization: no two workers ever write the same destination pixel.
         _ = Parallel.For(
             fromInclusive: 0,
             toExclusive: rows.Length,
-            parallelOptions: ParallelExecutionHelper.CreateParallelOptions(requestedParallelism, rows.Length),
+            parallelOptions: ParallelExecutionHelper.CreateParallelOptions(requestedParallelism, partitionCount),
             localInit: () => WorkerState<TPixel>.Rent(configuration.MemoryAllocator, target.Region.Width),
             body: (rowIndex, _, state) =>
             {
@@ -333,23 +359,28 @@ public sealed partial class DefaultDrawingBackend : IDrawingBackend
             {
                 case FlushScene.SceneOperationKind.BeginLayer:
                     GraphicsOptions? layerOptions = scene.Layers[operation.ItemIndex]?.Options;
-                    using (BandTarget<TPixel> layerTarget = new(
-                        configuration.MemoryAllocator.Allocate2D<TPixel>(operation.LayerBounds.Width, operation.LayerBounds.Height, AllocationOptions.Clean),
-                        operation.LayerBounds,
-                        layerOptions))
-                    {
-                        ExecuteSceneRowOperations(
-                            ref cursor,
-                            configuration,
-                            canvasWidth,
-                            scene,
-                            layerTarget,
-                            scratch,
-                            state);
 
-                        CompositeLayerBand(configuration, layerTarget, target, state.BrushWorkspace);
-                    }
+                    // The layer band renders into a cleared worker-local buffer of its nesting level, which stays with
+                    // the worker for the next layer band of that level (see WorkerState.BeginLayerBand). A row that
+                    // throws leaves the level open; returning the state to its pool resets it.
+                    Rectangle layerBounds = operation.LayerBounds;
+                    BandTarget<TPixel> layerTarget = new(
+                        state.BeginLayerBand(layerBounds.Width, layerBounds.Height),
+                        layerBounds.X,
+                        layerBounds.Y,
+                        layerOptions);
 
+                    ExecuteSceneRowOperations(
+                        ref cursor,
+                        configuration,
+                        canvasWidth,
+                        scene,
+                        layerTarget,
+                        scratch,
+                        state);
+
+                    CompositeLayerBand(configuration, layerTarget, target, state.BrushWorkspace);
+                    state.EndLayerBand();
                     break;
 
                 case FlushScene.SceneOperationKind.EndLayer:
@@ -365,7 +396,8 @@ public sealed partial class DefaultDrawingBackend : IDrawingBackend
                         sceneItem.ClipState,
                         sceneItem.PathClipState,
                         sceneItem.DestinationOffset,
-                        state);
+                        state,
+                        scene.StoredFillCoverage?[operation.ItemIndex]);
                     break;
 
                 case FlushScene.SceneOperationKind.StrokeItem:
@@ -459,31 +491,73 @@ public sealed partial class DefaultDrawingBackend : IDrawingBackend
         where TPixel : unmanaged, IPixel<TPixel>
     {
         int rowBandCount = item.Rasterizable.RowBandCount;
+        int partitionCount = ParallelExecutionHelper.GetPartitionCountForPixels(
+            configuration.MaxDegreeOfParallelism,
+            rowBandCount,
+            (long)rowBandCount * DefaultRasterizer.DefaultTileHeight * item.Rasterizable.Width);
+
+        if (partitionCount == 1)
+        {
+            // Small items run on the current thread, as in ExecuteSceneRows.
+            WorkerState<TPixel> state = WorkerState<TPixel>.Rent(configuration.MemoryAllocator, target.Region.Width);
+            try
+            {
+                for (int localRowIndex = 0; localRowIndex < rowBandCount; localRowIndex++)
+                {
+                    ExecuteApplyItemBand(renderer, item, target, localRowIndex, state);
+                }
+            }
+            finally
+            {
+                WorkerState<TPixel>.Return(state);
+            }
+
+            return;
+        }
 
         _ = Parallel.For(
             fromInclusive: 0,
             toExclusive: rowBandCount,
-            parallelOptions: ParallelExecutionHelper.CreateParallelOptions(configuration.MaxDegreeOfParallelism, rowBandCount),
+            parallelOptions: ParallelExecutionHelper.CreateParallelOptions(configuration.MaxDegreeOfParallelism, partitionCount),
             localInit: () => WorkerState<TPixel>.Rent(configuration.MemoryAllocator, target.Region.Width),
             body: (localRowIndex, _, state) =>
             {
-                if (item.Rasterizable.HasCoverage(localRowIndex))
-                {
-                    DefaultRasterizer.WorkerScratch scratch = state.GetOrCreateScratch(Math.Max(target.Region.Width, item.Rasterizable.Width));
-                    ExecuteFillOperation(
-                        renderer,
-                        new DefaultRasterizer.RasterizableItem(item.Rasterizable, localRowIndex),
-                        target,
-                        scratch,
-                        item.ClipState,
-                        item.PathClipState,
-                        item.DestinationOffset,
-                        state);
-                }
-
+                ExecuteApplyItemBand(renderer, item, target, localRowIndex, state);
                 return state;
             },
             localFinally: static state => WorkerState<TPixel>.Return(state));
+    }
+
+    /// <summary>
+    /// Writes the processed pixels of one row band of an apply item back to the target.
+    /// </summary>
+    /// <typeparam name="TPixel">The pixel format.</typeparam>
+    /// <param name="renderer">The image brush renderer that writes the processed pixels back.</param>
+    /// <param name="item">The retained apply operation.</param>
+    /// <param name="target">The active target receiving the processed pixels.</param>
+    /// <param name="localRowIndex">The row band index local to the item.</param>
+    /// <param name="state">The worker-local execution state.</param>
+    private static void ExecuteApplyItemBand<TPixel>(
+        BrushRenderer<TPixel> renderer,
+        FlushScene.ApplySceneItem item,
+        BandTarget<TPixel> target,
+        int localRowIndex,
+        WorkerState<TPixel> state)
+        where TPixel : unmanaged, IPixel<TPixel>
+    {
+        if (item.Rasterizable.HasCoverage(localRowIndex))
+        {
+            DefaultRasterizer.WorkerScratch scratch = state.GetOrCreateScratch(Math.Max(target.Region.Width, item.Rasterizable.Width));
+            ExecuteFillOperation(
+                renderer,
+                new DefaultRasterizer.RasterizableItem(item.Rasterizable, localRowIndex),
+                target,
+                scratch,
+                item.ClipState,
+                item.PathClipState,
+                item.DestinationOffset,
+                state);
+        }
     }
 
     /// <summary>
@@ -506,15 +580,33 @@ public sealed partial class DefaultDrawingBackend : IDrawingBackend
         Rectangle readRect = item.InputRect;
         readRect.Offset(-item.ReadOffset.X, -item.ReadOffset.Y);
 
-        // Layer targets store their pixels at a layer-local origin, so the absolute source
-        // rectangle must be translated before reading; the root target already reads absolute.
-        if (item.OwnerLayer is not null)
+        // The source rectangle is absolute. Every target stores its pixels from its own absolute origin: a layer target
+        // from the layer bounds, and the root target from the bounds of the frame.
+        readRect.Offset(-target.AbsoluteLeft, -target.AbsoluteTop);
+
+        if (item.Effect is { ProcessesRows: true } effect)
         {
-            readRect = new Rectangle(
-                readRect.X - target.AbsoluteLeft,
-                readRect.Y - target.AbsoluteTop,
-                readRect.Width,
-                readRect.Height);
+            // The effect runs on a pooled snapshot of the same size and content as the image of the general path below
+            // (clean, then the overlap copied at the same place), and gives the pixels that its operation gives on that
+            // image (see LayerEffect.ProcessesRows). The write-back reads the snapshot with the same placement and wrap
+            // as the image brush of the general path, so the result is the same without the image and the processor.
+            using Buffer2D<TPixel> snapshot = configuration.MemoryAllocator.Allocate2D<TPixel>(
+                item.InputRect.Width,
+                item.InputRect.Height,
+                AllocationOptions.Clean);
+
+            CopyTargetToImage(target, readRect, snapshot.GetRegion());
+            effect.ProcessRows(configuration, snapshot);
+            BrushRenderer<TPixel> snapshotRenderer = ImageBrush.CreateRenderer(
+                configuration,
+                item.GraphicsOptions,
+                canvasWidth,
+                snapshot,
+                item.BrushBounds,
+                item.BrushOffset);
+
+            ExecuteApplyItemParallel(configuration, snapshotRenderer, item, target);
+            return;
         }
 
         using Image<TPixel> sourceImage = new(configuration, item.InputRect.Width, item.InputRect.Height);
@@ -578,6 +670,10 @@ public sealed partial class DefaultDrawingBackend : IDrawingBackend
     /// <param name="pathClipState">The retained path clip raster data captured with the retained scene item.</param>
     /// <param name="destinationOffset">The destination offset used to place clip descriptors.</param>
     /// <param name="state">The worker-local execution state.</param>
+    /// <param name="storedCoverage">
+    /// The stored coverage of the item (<see cref="FlushScene.StoreSmallFillCoverage"/>), which replaces the scan of the
+    /// band, or <see langword="null"/> to scan.
+    /// </param>
     private static void ExecuteFillOperation<TPixel>(
         BrushRenderer<TPixel> renderer,
         DefaultRasterizer.RasterizableItem item,
@@ -586,15 +682,11 @@ public sealed partial class DefaultDrawingBackend : IDrawingBackend
         DrawingClipState clipState,
         PreparedPathClipState? pathClipState,
         Point destinationOffset,
-        WorkerState<TPixel> state)
+        WorkerState<TPixel> state,
+        FlushScene.StoredCoverage? storedCoverage = null)
         where TPixel : unmanaged, IPixel<TPixel>
     {
         DefaultRasterizer.RasterizableBandInfo bandInfo = item.Rasterizable.GetBandInfo(item.LocalRowIndex);
-        DefaultRasterizer.Context context = scratch.CreateContext(
-            bandInfo.IntersectionRule,
-            bandInfo.RasterizationMode,
-            bandInfo.LineCount);
-
         FillCoverageRowHandler<TPixel> rowHandler = new(
             renderer,
             target,
@@ -604,6 +696,18 @@ public sealed partial class DefaultDrawingBackend : IDrawingBackend
             state.BrushWorkspace,
             state,
             bandInfo.Interest);
+
+        if (storedCoverage is not null)
+        {
+            // The calls that the scan below would make, recorded from the same scan of the same band.
+            storedCoverage.Replay(item.LocalRowIndex, scratch.Scanline, ref rowHandler);
+            return;
+        }
+
+        DefaultRasterizer.Context context = scratch.CreateContext(
+            bandInfo.IntersectionRule,
+            bandInfo.RasterizationMode,
+            bandInfo.LineCount);
 
         DefaultRasterizer.ExecuteRasterizableItem(
             ref context,
@@ -688,38 +792,82 @@ public sealed partial class DefaultDrawingBackend : IDrawingBackend
         int firstRowBandIndex = overlap.Top / DefaultRasterizer.DefaultTileHeight;
         int lastRowBandIndex = (overlap.Bottom - 1) / DefaultRasterizer.DefaultTileHeight;
         int rowBandCount = (lastRowBandIndex - firstRowBandIndex) + 1;
+        int partitionCount = ParallelExecutionHelper.GetPartitionCountForPixels(
+            configuration.MaxDegreeOfParallelism,
+            rowBandCount,
+            (long)overlap.Width * overlap.Height);
+
+        if (partitionCount == 1)
+        {
+            // Small layers composite on the current thread, as in ExecuteSceneRows.
+            WorkerState<TPixel> state = WorkerState<TPixel>.Rent(configuration.MemoryAllocator, overlap.Width);
+            try
+            {
+                for (int rowSlot = 0; rowSlot < rowBandCount; rowSlot++)
+                {
+                    CompositeLayerTargetBand(configuration, source, destination, overlap, firstRowBandIndex + rowSlot, state);
+                }
+            }
+            finally
+            {
+                WorkerState<TPixel>.Return(state);
+            }
+
+            return;
+        }
 
         _ = Parallel.For(
             fromInclusive: 0,
             toExclusive: rowBandCount,
-            parallelOptions: ParallelExecutionHelper.CreateParallelOptions(configuration.MaxDegreeOfParallelism, rowBandCount),
+            parallelOptions: ParallelExecutionHelper.CreateParallelOptions(configuration.MaxDegreeOfParallelism, partitionCount),
             localInit: () => WorkerState<TPixel>.Rent(configuration.MemoryAllocator, overlap.Width),
             body: (rowSlot, _, state) =>
             {
-                int bandTop = (firstRowBandIndex + rowSlot) * DefaultRasterizer.DefaultTileHeight;
-                Rectangle rowBand = new(overlap.X, bandTop, overlap.Width, DefaultRasterizer.DefaultTileHeight);
-                Rectangle band = Rectangle.Intersect(overlap, rowBand);
-
-                if (band.Width > 0 && band.Height > 0)
-                {
-                    Buffer2DRegion<TPixel> sourceBand = source.Region.GetSubRegion(
-                        band.X - source.AbsoluteLeft,
-                        band.Y - source.AbsoluteTop,
-                        band.Width,
-                        band.Height);
-                    Buffer2DRegion<TPixel> destinationBand = destination.Region.GetSubRegion(
-                        band.X - destination.AbsoluteLeft,
-                        band.Y - destination.AbsoluteTop,
-                        band.Width,
-                        band.Height);
-                    BandTarget<TPixel> sourceTarget = new(sourceBand, band.X, band.Y, source.GraphicsOptions);
-                    BandTarget<TPixel> destinationTarget = new(destinationBand, band.X, band.Y, destination.GraphicsOptions);
-                    CompositeLayerBand(configuration, sourceTarget, destinationTarget, state.BrushWorkspace);
-                }
-
+                CompositeLayerTargetBand(configuration, source, destination, overlap, firstRowBandIndex + rowSlot, state);
                 return state;
             },
             localFinally: static state => WorkerState<TPixel>.Return(state));
+    }
+
+    /// <summary>
+    /// Composites the part of a layer target that lies in one row band of the tile grid.
+    /// </summary>
+    /// <typeparam name="TPixel">The pixel format.</typeparam>
+    /// <param name="configuration">The active processing configuration.</param>
+    /// <param name="source">The temporary layer target carrying the layer's graphics options.</param>
+    /// <param name="destination">The destination target to blend into.</param>
+    /// <param name="overlap">The absolute overlap of the two targets.</param>
+    /// <param name="rowBandIndex">The absolute row band index.</param>
+    /// <param name="state">The worker-local execution state.</param>
+    private static void CompositeLayerTargetBand<TPixel>(
+        Configuration configuration,
+        BandTarget<TPixel> source,
+        BandTarget<TPixel> destination,
+        Rectangle overlap,
+        int rowBandIndex,
+        WorkerState<TPixel> state)
+        where TPixel : unmanaged, IPixel<TPixel>
+    {
+        int bandTop = rowBandIndex * DefaultRasterizer.DefaultTileHeight;
+        Rectangle rowBand = new(overlap.X, bandTop, overlap.Width, DefaultRasterizer.DefaultTileHeight);
+        Rectangle band = Rectangle.Intersect(overlap, rowBand);
+
+        if (band.Width > 0 && band.Height > 0)
+        {
+            Buffer2DRegion<TPixel> sourceBand = source.Region.GetSubRegion(
+                band.X - source.AbsoluteLeft,
+                band.Y - source.AbsoluteTop,
+                band.Width,
+                band.Height);
+            Buffer2DRegion<TPixel> destinationBand = destination.Region.GetSubRegion(
+                band.X - destination.AbsoluteLeft,
+                band.Y - destination.AbsoluteTop,
+                band.Width,
+                band.Height);
+            BandTarget<TPixel> sourceTarget = new(sourceBand, band.X, band.Y, source.GraphicsOptions);
+            BandTarget<TPixel> destinationTarget = new(destinationBand, band.X, band.Y, destination.GraphicsOptions);
+            CompositeLayerBand(configuration, sourceTarget, destinationTarget, state.BrushWorkspace);
+        }
     }
 
     /// <summary>
@@ -757,9 +905,13 @@ public sealed partial class DefaultDrawingBackend : IDrawingBackend
             return;
         }
 
+        // The whole layer blends with one amount, so the overload with a constant amount applies. It gives the same
+        // bytes as a span filled with that amount: both run the same vector loops over the same groups of pixels and
+        // the same scalar tail, and pass the operator the amount clamped to [0, 1] in every lane. The blend
+        // percentage of GraphicsOptions is validated to lie in [0, 1], and the clamp keeps an in-range value to the
+        // bit, so both forms pass the same value.
         PixelBlender<TPixel> blender = PixelBlenders<TPixel>.GetPixelBlender(graphicsOptions);
-        Span<float> amounts = brushWorkspace.GetAmounts(overlap.Width);
-        amounts[..overlap.Width].Fill(graphicsOptions.BlendPercentage);
+        float amount = graphicsOptions.BlendPercentage;
 
         int sourceOffsetX = overlap.X - source.AbsoluteLeft;
         int sourceOffsetY = overlap.Y - source.AbsoluteTop;
@@ -777,7 +929,7 @@ public sealed partial class DefaultDrawingBackend : IDrawingBackend
                 destinationRow,
                 destinationRow,
                 sourceRow,
-                amounts[..overlap.Width],
+                amount,
                 brushWorkspace.GetBlendScratch(overlap.Width, 3));
         }
     }

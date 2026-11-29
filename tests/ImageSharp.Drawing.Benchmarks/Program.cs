@@ -47,11 +47,43 @@ public class Program
                 case "paris":
                     Drawing.FillParis.VerifyOutput();
                     break;
+                case "svg":
+                    // Usage: --verify svg <longEdge>
+                    int longEdge = args.Length > 2 && int.TryParse(args[2], out int parsedLongEdge) ? parsedLongEdge : 1000;
+                    Svg.SvgReferenceRenderers.VerifyOutput(longEdge);
+                    break;
                 default:
-                    Console.WriteLine($"Unknown verify target: {target}. Use 'tiger', 'tiger-xform', 'tiger-baked', or 'paris'.");
+                    Console.WriteLine($"Unknown verify target: {target}. Use 'tiger', 'tiger-xform', 'tiger-baked', 'paris', or 'svg'.");
                     break;
             }
 
+            return;
+        }
+
+        if (args.Length > 0 && args[0] == "--svg-info")
+        {
+            Svg.SvgReferenceRenderers.PrintInfo();
+            return;
+        }
+
+        if (args.Length > 0 && args[0] == "--peak")
+        {
+            // Usage: --peak <renderer> <corpus entry, file, empty, or none> <longEdge> [single]
+            string renderer = args.Length > 1 ? args[1].ToLowerInvariant() : "none";
+            string entry = args.Length > 2 ? args[2] : "none";
+            int longEdge = args.Length > 3 && int.TryParse(args[3], out int parsedLongEdge) ? parsedLongEdge : 1000;
+            bool singleThreaded = args.Length > 4 && args[4] == "single";
+            Svg.SvgPeakMemory.Run(renderer, entry, longEdge, singleThreaded);
+            return;
+        }
+
+        if (args.Length > 0 && args[0] == "--curve")
+        {
+            // Usage: --curve <corpus entry or file> <longEdge> [draws]
+            string entry = args.Length > 1 ? args[1] : "Tiger";
+            int longEdge = args.Length > 2 && int.TryParse(args[2], out int parsedLongEdge) ? parsedLongEdge : 1000;
+            int draws = args.Length > 3 && int.TryParse(args[3], out int parsedDraws) ? parsedDraws : 100;
+            Svg.SvgInvocationCurve.Run(entry, longEdge, draws);
             return;
         }
 
@@ -69,27 +101,45 @@ public class Program
                 case "paris-webgpu":
                     Drawing.FillParis.ProfileWebGpu(iterations);
                     break;
+                case "svg":
+                    // Usage: --profile svg <iterations> <corpus entry> <longEdge> [single]
+                    string entry = args.Length > 3 ? args[3] : "Tiger";
+                    int longEdge = args.Length > 4 && int.TryParse(args[4], out int parsedLongEdge) ? parsedLongEdge : 1000;
+                    bool singleThreaded = args.Length > 5 && args[5] == "single";
+                    Svg.SvgImageSharpRenderer.Profile(entry, longEdge, iterations, singleThreaded);
+                    break;
                 default:
-                    Console.WriteLine($"Unknown profile target: {target}. Use 'paris-cpu' or 'paris-webgpu'.");
+                    Console.WriteLine($"Unknown profile target: {target}. Use 'paris-cpu', 'paris-webgpu', or 'svg'.");
                     break;
             }
 
             return;
         }
 
-        new BenchmarkSwitcher(typeof(Program).GetTypeInfo().Assembly).Run(args, new InProcessConfig());
+        // A job given on the command line, such as "--job short", replaces the default job instead of running beside it.
+        bool hasJobArgument = Array.Exists(args, static arg => arg is "--job" or "-j");
+        new BenchmarkSwitcher(typeof(Program).GetTypeInfo().Assembly).Run(args, new InProcessConfig(addDefaultJob: !hasJobArgument));
     }
 }
 
 public class InProcessConfig : ManualConfig
 {
-    public InProcessConfig()
+    /// <summary>
+    /// Initializes a new instance of the <see cref="InProcessConfig"/> class.
+    /// </summary>
+    /// <param name="addDefaultJob">Whether to add the default long-running job. Pass <see langword="false"/> when the command line selects a job.</param>
+    public InProcessConfig(bool addDefaultJob = true)
     {
         this.AddLogger(ConsoleLogger.Default);
 
         this.AddColumnProvider(DefaultColumnProviders.Instance);
 
         this.AddExporter(DefaultExporters.Html, DefaultExporters.Csv);
+
+        if (!addDefaultJob)
+        {
+            return;
+        }
 
         // Use high warmup to ensure tiered JIT has fully promoted all hot paths.
         // Server GC reduces pause times for allocation-heavy rasterization benchmarks.

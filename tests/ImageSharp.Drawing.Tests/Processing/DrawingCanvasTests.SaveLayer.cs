@@ -4,6 +4,7 @@
 using System.Numerics;
 using SixLabors.ImageSharp.Drawing.Processing;
 using SixLabors.ImageSharp.Drawing.Tests.TestUtilities.ImageComparison;
+using SixLabors.ImageSharp.Memory;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
 
@@ -399,5 +400,33 @@ public partial class DrawingCanvasTests
 
         Rgba32 edge = target[content.Right - 1, content.Top + (content.Height / 2)].ToRgba32();
         Assert.True(edge.R > 5, $"Expected the content edge to feather but found {edge}.");
+    }
+
+    [Fact]
+    public void SaveLayer_DeeplyNestedSmallLayersOnAWideTarget_TakeMemoryOfTheLayersOnly()
+    {
+        // 300 nested layers of 12 x 12 pixels on a target of 8192 pixels in width. A layer band buffer of the width of
+        // the target for every nesting level would take 300 x 8192 x 16 pixels, 157 MB, on each worker.
+        Configuration configuration = Configuration.Default.Clone();
+        configuration.MaxDegreeOfParallelism = 1;
+        configuration.MemoryAllocator = MemoryAllocator.Create(new MemoryAllocatorOptions { AccumulativeAllocationLimitMegabytes = 64 });
+
+        using Image<Rgba32> image = new(configuration, 8192, 32);
+        using (DrawingCanvas canvas = image.Frames.RootFrame.CreateCanvas(configuration, new DrawingOptions()))
+        {
+            for (int i = 0; i < 300; i++)
+            {
+                _ = canvas.SaveLayer(new GraphicsOptions { BlendPercentage = 0.99F }, new Rectangle(4, 4, 12, 12));
+                canvas.Fill(Brushes.Solid(Color.Red), new RectanglePolygon(5, 5, 8, 8));
+            }
+
+            canvas.RestoreTo(1);
+        }
+
+        // Every layer composites at 99%, so the innermost fill arrives slightly translucent.
+        Rgba32 inside = image[8, 8];
+        Assert.Equal((255, 0, 0), (inside.R, inside.G, inside.B));
+        Assert.InRange(inside.A, 200, 255);
+        Assert.Equal(default, image[20, 20]);
     }
 }

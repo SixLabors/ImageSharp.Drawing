@@ -2,6 +2,7 @@
 // Licensed under the Six Labors Split License.
 
 using System.Numerics;
+using SixLabors.ImageSharp.Memory;
 
 namespace SixLabors.ImageSharp.Drawing.Processing;
 
@@ -69,11 +70,29 @@ public abstract class LayerEffect
     public virtual Point WriteBackOffset => this.writeBackOffset;
 
     /// <summary>
+    /// Gets a value indicating whether <see cref="ProcessRows{TPixel}"/> gives the pixels that the operation of
+    /// <see cref="CreateOperation"/> gives on an image of the same pixels, so that the backend can run the effect on a
+    /// pooled buffer without an image and a processor.
+    /// </summary>
+    internal virtual bool ProcessesRows => false;
+
+    /// <summary>
     /// Creates the image-processing operation that transforms the layer snapshot into the effect
     /// output.
     /// </summary>
     /// <returns>The operation to run against the layer snapshot.</returns>
     internal Action<IImageProcessingContext> CreateOperation() => this.operation;
+
+    /// <summary>
+    /// Runs the effect on the pixels of a layer snapshot, in place. Only called when <see cref="ProcessesRows"/> is
+    /// <see langword="true"/>.
+    /// </summary>
+    /// <typeparam name="TPixel">The pixel format.</typeparam>
+    /// <param name="configuration">The configuration of the render, whose degree of parallelism and allocator apply.</param>
+    /// <param name="pixels">The snapshot: the pixels that the operation would see as its whole image.</param>
+    internal virtual void ProcessRows<TPixel>(Configuration configuration, Buffer2D<TPixel> pixels)
+        where TPixel : unmanaged, IPixel<TPixel>
+        => throw new NotSupportedException();
 }
 
 /// <summary>

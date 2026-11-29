@@ -120,6 +120,7 @@ public readonly struct StrokePathCommand
         this.RasterizerOptions = rasterizerOptions;
         this.TargetBounds = targetBounds;
         this.DestinationOffset = destinationOffset;
+        this.BrushOffset = destinationOffset;
         this.Pen = pen;
         this.IsInsideLayer = isInsideLayer;
         this.SubPixelOffset = subPixelOffset;
@@ -154,6 +155,13 @@ public readonly struct StrokePathCommand
     /// Gets the absolute destination offset where the local coverage should be composited.
     /// </summary>
     public Point DestinationOffset { get; }
+
+    /// <summary>
+    /// Gets the offset from the coordinates of the canvas to the target, which the batcher bakes into the brush. It is
+    /// <see cref="DestinationOffset"/> except for a glyph, whose destination offset also carries the whole-pixel part of
+    /// the glyph position, while its brush stays in the coordinates of the canvas.
+    /// </summary>
+    internal Point BrushOffset { get; init; }
 
     /// <summary>
     /// Gets the stroke metadata for this command.

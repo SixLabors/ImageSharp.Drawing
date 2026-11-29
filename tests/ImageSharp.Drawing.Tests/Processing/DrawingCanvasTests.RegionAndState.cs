@@ -4,7 +4,9 @@
 using System.Numerics;
 using SixLabors.ImageSharp.Drawing.Processing;
 using SixLabors.ImageSharp.Drawing.Tests.TestUtilities.ImageComparison;
+using SixLabors.ImageSharp.Memory;
 using SixLabors.ImageSharp.PixelFormats;
+using SixLabors.ImageSharp.Processing;
 
 namespace SixLabors.ImageSharp.Drawing.Tests.Processing;
 
@@ -248,5 +250,132 @@ public partial class DrawingCanvasTests
 
         target.DebugSave(provider, appendSourceFileOrDescription: false);
         target.CompareToReferenceOutput(provider, appendSourceFileOrDescription: false);
+    }
+
+    [Theory]
+    [InlineData("linear")]
+    [InlineData("radial")]
+    [InlineData("sweep")]
+    [InlineData("path")]
+    [InlineData("linear-stroke")]
+    [InlineData("linear-scaled")]
+    [InlineData("image")]
+    [InlineData("hatch")]
+    [InlineData("text")]
+    [InlineData("blur")]
+    [InlineData("drop-shadow")]
+    [InlineData("apply")]
+    [InlineData("nested-region")]
+    public void CreateRegion_DrawEqualsDrawAtRegionOffset(string kind)
+    {
+        // A canvas of a region uses coordinates local to the region: every draw on it must give the pixels of the same
+        // draw on the root canvas with its coordinates moved by the offset of the region. The geometry always moved; the
+        // brushes, the layer effects, and Apply did not.
+        Point offset = new(40, 30);
+        using Image<Rgba32> texture = new(16, 16);
+        for (int y = 0; y < 16; y++)
+        {
+            for (int x = 0; x < 16; x++)
+            {
+                texture[x, y] = ((x / 4) + (y / 4)) % 2 == 0 ? new Rgba32(255, 0, 0, 255) : new Rgba32(0, 0, 255, 255);
+            }
+        }
+
+        using Image<Rgba32> onRegion = new(300, 300, new Rgba32(255, 255, 255, 255));
+        using Image<Rgba32> atOffset = new(300, 300, new Rgba32(255, 255, 255, 255));
+        using (DrawingCanvas<Rgba32> canvas = new(Configuration.Default, new DrawingOptions(), onRegion.Frames.RootFrame.PixelBuffer.GetRegion()))
+        {
+            if (kind == "nested-region")
+            {
+                using DrawingCanvas<Rgba32> outer = canvas.CreateRegion(new Rectangle(15, 10, 250, 260));
+                using DrawingCanvas<Rgba32> inner = outer.CreateRegion(new Rectangle(offset.X - 15, offset.Y - 10, 220, 240));
+                DrawRegionCase(inner, "linear", Point.Empty, texture);
+            }
+            else
+            {
+                using DrawingCanvas<Rgba32> region = canvas.CreateRegion(new Rectangle(offset.X, offset.Y, 220, 240));
+                DrawRegionCase(region, kind, Point.Empty, texture);
+            }
+        }
+
+        using (DrawingCanvas<Rgba32> canvas = new(Configuration.Default, new DrawingOptions(), atOffset.Frames.RootFrame.PixelBuffer.GetRegion()))
+        {
+            DrawRegionCase(canvas, kind == "nested-region" ? "linear" : kind, offset, texture);
+        }
+
+        ImageComparer.Exact.VerifySimilarity(atOffset, onRegion);
+    }
+
+    /// <summary>
+    /// Draws one case of <see cref="CreateRegion_DrawEqualsDrawAtRegionOffset"/> with every coordinate moved by an offset.
+    /// </summary>
+    /// <param name="canvas">The canvas to draw on.</param>
+    /// <param name="kind">The case.</param>
+    /// <param name="o">The offset of the coordinates.</param>
+    /// <param name="texture">The texture of the image brush.</param>
+    private static void DrawRegionCase(DrawingCanvas<Rgba32> canvas, string kind, Point o, Image<Rgba32> texture)
+    {
+        ColorStop[] stops = [new(0F, Color.Red), new(0.5F, Color.Yellow), new(1F, Color.Blue)];
+        RectanglePolygon square = new(o.X + 20, o.Y + 20, 160, 160);
+        switch (kind)
+        {
+            case "linear":
+                canvas.Fill(new LinearGradientBrush(new PointF(o.X + 20, o.Y), new PointF(o.X + 180, o.Y), GradientRepetitionMode.None, stops), square);
+                break;
+            case "radial":
+                canvas.Fill(new RadialGradientBrush(new PointF(o.X + 100, o.Y + 100), 80, GradientRepetitionMode.None, stops), square);
+                break;
+            case "sweep":
+                canvas.Fill(new SweepGradientBrush(new PointF(o.X + 100, o.Y + 100), 0, 360, GradientRepetitionMode.None, stops), square);
+                break;
+            case "path":
+                PointF[] points = [new(o.X + 20, o.Y + 20), new(o.X + 180, o.Y + 20), new(o.X + 180, o.Y + 180), new(o.X + 20, o.Y + 180)];
+                canvas.Fill(new PathGradientBrush(points, [Color.Red, Color.Yellow, Color.Blue, Color.Green]), square);
+                break;
+            case "linear-stroke":
+                canvas.Draw(
+                    Pens.Solid(new LinearGradientBrush(new PointF(o.X + 20, o.Y), new PointF(o.X + 180, o.Y), GradientRepetitionMode.None, stops), 12F),
+                    square);
+                break;
+            case "linear-scaled":
+                // The scale is applied before the offset, so both draws have the same scale.
+                _ = canvas.Save(new DrawingOptions { Transform = Matrix4x4.CreateScale(2F) * Matrix4x4.CreateTranslation(o.X, o.Y, 0) });
+                canvas.Fill(
+                    new LinearGradientBrush(new PointF(10, 0), new PointF(90, 0), GradientRepetitionMode.None, stops),
+                    new RectanglePolygon(10, 10, 80, 80));
+                canvas.Restore();
+                break;
+            case "image":
+                canvas.Fill(new ImageBrush<Rgba32>(texture), square);
+                break;
+            case "hatch":
+                canvas.Fill(Brushes.ForwardDiagonal(Color.Red, Color.Blue), square);
+                break;
+            case "text":
+                // A glyph carries its position in its destination offset; its brush stays in canvas coordinates.
+                canvas.DrawText(
+                    new RichTextOptions(TestFontUtilities.GetFont(TestFonts.OpenSans, 60)) { Origin = new PointF(o.X + 20, o.Y + 40) },
+                    "Hi!",
+                    new LinearGradientBrush(new PointF(o.X + 20, o.Y), new PointF(o.X + 120, o.Y), GradientRepetitionMode.None, stops),
+                    new SolidPen(new LinearGradientBrush(new PointF(o.X, o.Y + 40), new PointF(o.X, o.Y + 100), GradientRepetitionMode.None, stops), 2F));
+                break;
+            case "blur":
+                _ = canvas.SaveLayer(new GraphicsOptions(), new Rectangle(o.X + 20, o.Y + 20, 160, 160), new BlurLayerEffect(4F));
+                canvas.Fill(Brushes.Solid(Color.Red), new RectanglePolygon(o.X + 50, o.Y + 50, 100, 100));
+                canvas.Restore();
+                break;
+            case "drop-shadow":
+                _ = canvas.SaveLayer(
+                    new GraphicsOptions(),
+                    new Rectangle(o.X + 20, o.Y + 20, 160, 160),
+                    new DropShadowLayerEffect(new Point(6, 6), 3F, Color.Black));
+                canvas.Fill(Brushes.Solid(Color.Red), new RectanglePolygon(o.X + 50, o.Y + 50, 100, 100));
+                canvas.Restore();
+                break;
+            case "apply":
+                canvas.Fill(Brushes.Solid(Color.Red), square);
+                canvas.Apply(new Rectangle(o.X, o.Y, 100, 100), ctx => ctx.Invert());
+                break;
+        }
     }
 }

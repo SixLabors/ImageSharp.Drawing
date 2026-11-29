@@ -3,6 +3,7 @@
 
 using System.Buffers;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using SixLabors.ImageSharp.Memory;
 
@@ -14,8 +15,15 @@ internal class TestMemoryAllocator : MemoryAllocator
     private readonly List<ReturnRequest> returnLog = [];
     private readonly object allocationLogSync = new();
     private readonly object returnLogSync = new();
+    private long liveBytes;
+    private long peakLiveBytes;
 
     public TestMemoryAllocator(byte dirtyValue = 42) => this.DirtyValue = dirtyValue;
+
+    /// <summary>
+    /// Gets the largest number of bytes of the buffers that were allocated and not yet returned at the same time.
+    /// </summary>
+    public long PeakLiveBytes => Interlocked.Read(ref this.peakLiveBytes);
 
     /// <summary>
     /// Gets the value to initialize the result buffer with, with non-clean options (<see cref="AllocationOptions.None"/>)
@@ -70,6 +78,19 @@ internal class TestMemoryAllocator : MemoryAllocator
             this.allocationLog.Add(AllocationRequest.Create(options, length, array));
         }
 
+        long live = Interlocked.Add(ref this.liveBytes, (long)length * Unsafe.SizeOf<T>());
+        long peak = Interlocked.Read(ref this.peakLiveBytes);
+        while (live > peak)
+        {
+            long seen = Interlocked.CompareExchange(ref this.peakLiveBytes, live, peak);
+            if (seen == peak)
+            {
+                break;
+            }
+
+            peak = seen;
+        }
+
         if (options == AllocationOptions.None)
         {
             Span<byte> data = MemoryMarshal.Cast<T, byte>(array.AsSpan());
@@ -88,6 +109,8 @@ internal class TestMemoryAllocator : MemoryAllocator
         {
             this.returnLog.Add(new ReturnRequest(buffer.Array.GetHashCode()));
         }
+
+        _ = Interlocked.Add(ref this.liveBytes, -(long)buffer.Length * Unsafe.SizeOf<T>());
     }
 
     public struct AllocationRequest
@@ -108,7 +131,9 @@ internal class TestMemoryAllocator : MemoryAllocator
         public static AllocationRequest Create<T>(AllocationOptions allocationOptions, int length, T[] buffer)
         {
             Type type = typeof(T);
-            int elementSize = Marshal.SizeOf(type);
+
+            // The managed size: marshalling has no size for a generic element type, such as the scene items of a canvas.
+            int elementSize = Unsafe.SizeOf<T>();
             return new AllocationRequest(type, allocationOptions, length, length * elementSize, buffer.GetHashCode());
         }
 

@@ -399,5 +399,140 @@ public static class TestImages
     {
         public const string GhostscriptTiger = "Svg/Ghostscript_Tiger.svg";
         public const string Paris30k = "Svg/paris-30k.svg";
+
+        /// <summary>
+        /// A Fluent Emoji illustration with linear and radial gradients and a group with opacity.
+        /// MIT license. The blurred highlight group was removed because it uses a filter.
+        /// </summary>
+        public const string FluentSoftIceCream = "Svg/Illustrations/fluent-soft-ice-cream.svg";
+
+        /// <summary>
+        /// A Fluent Emoji illustration with 71 gradients. MIT license.
+        /// </summary>
+        public const string FluentMoose = "Svg/Illustrations/fluent-moose.svg";
+
+        /// <summary>
+        /// A Carbon pictogram exported from a design tool, with a <c>&lt;style&gt;</c> block. Apache-2.0 license.
+        /// </summary>
+        public const string CarbonCrab = "Svg/DesignTool/carbon-crab.svg";
+
+        /// <summary>
+        /// A synthetic file in the structure of a design-tool export: a <c>&lt;style&gt;</c> block with class,
+        /// compound, id, type, descendant, and child selectors, <c>!important</c>, and an at-rule.
+        /// </summary>
+        public const string StyledLandscape = "Svg/DesignTool/styled-landscape-synthetic.svg";
+
+        /// <summary>
+        /// A synthetic dashboard of 20 cards for the phase 2 features: geometry and coverage clips in bounding box units,
+        /// luminance masks with gradients, and blend modes.
+        /// </summary>
+        public const string CompositingDashboard = "Svg/Compositing/compositing-dashboard-synthetic.svg";
+
+        /// <summary>
+        /// A synthetic chart for the phase 2 features: rotated hatch patterns, a bounding box pattern, line series with
+        /// markers at every point, and an embedded PNG image repeated through <c>use</c> with clips and masks.
+        /// </summary>
+        public const string PatternChart = "Svg/Compositing/pattern-chart-synthetic.svg";
+
+        /// <summary>
+        /// A synthetic page of text for the phase 3 load cost: 41 text elements with about 4,000 characters, tspans that
+        /// change paint and size, anchors, spacing, and rotate lists. It names the family <c>Open Sans</c>, which the
+        /// benchmarks give every renderer.
+        /// </summary>
+        public const string TextHeavy = "Svg/Text/text-heavy-synthetic.svg";
+
+        /// <summary>
+        /// A synthetic page of decorated text: six texts on curved paths, 28 lines with decorations on tspans, gradient
+        /// fills in bounding box units, strokes, letter spacing, rotate lists, and textLength, about 2,750 characters.
+        /// It names the family <c>Open Sans</c>.
+        /// </summary>
+        public const string TextDecorations = "Svg/Text/text-decorations-synthetic.svg";
+
+        /// <summary>
+        /// A synthetic diagram for the phase 4 filters: 96 cards, each with the drop shadow chain that design tools export
+        /// (a blur of the alpha, an offset, a flood, a composite, and a merge), joined by connectors.
+        /// </summary>
+        public const string FilterShadows = "Svg/Filters/filter-shadows-synthetic.svg";
+
+        /// <summary>
+        /// A synthetic illustration for the phase 4 filters: one large blur over a landscape of gradients and polygons,
+        /// behind a sharp translucent card.
+        /// </summary>
+        public const string FilterBlur = "Svg/Filters/filter-blur-synthetic.svg";
+
+        /// <summary>
+        /// A synthetic sheet for the phase 4 filters: six tiles, each with a chain of several primitive kinds
+        /// (turbulence, color matrix, composite, blend, morphology, flood, blur, merge, specular lighting, component
+        /// transfer, convolution, offset, and displacement map).
+        /// </summary>
+        public const string FilterChain = "Svg/Filters/filter-chain-synthetic.svg";
+
+        /// <summary>
+        /// A synthetic dashboard of 48 cards for the CSS features of phase 5: custom properties set per card and used in
+        /// colors and lengths, <c>calc()</c> and <c>max()</c>, geometry properties and <c>d: path()</c> from CSS, the
+        /// <c>oklch()</c>, <c>lab()</c>, <c>color-mix()</c>, and relative color functions, basic-shape clips
+        /// (<c>inset()</c> with rounded corners, <c>circle()</c>, <c>polygon()</c>), and the CSS <c>transform</c> with
+        /// <c>transform-box</c>.
+        /// </summary>
+        public const string CssFeatures = "Svg/Css/css-features-synthetic.svg";
+
+        /// <summary>
+        /// Stroked Feather icons. MIT license.
+        /// </summary>
+        public static readonly string[] FeatherIcons =
+        [
+            "Svg/Icons/Feather/activity.svg",
+            "Svg/Icons/Feather/alert-octagon.svg",
+            "Svg/Icons/Feather/archive.svg",
+            "Svg/Icons/Feather/box.svg",
+            "Svg/Icons/Feather/camera.svg",
+            "Svg/Icons/Feather/compass.svg",
+            "Svg/Icons/Feather/cpu.svg",
+            "Svg/Icons/Feather/database.svg",
+            "Svg/Icons/Feather/feather.svg",
+            "Svg/Icons/Feather/gift.svg",
+            "Svg/Icons/Feather/globe.svg",
+            "Svg/Icons/Feather/heart.svg",
+            "Svg/Icons/Feather/image.svg",
+            "Svg/Icons/Feather/layers.svg",
+            "Svg/Icons/Feather/map-pin.svg",
+            "Svg/Icons/Feather/monitor.svg",
+            "Svg/Icons/Feather/settings.svg",
+            "Svg/Icons/Feather/star.svg",
+            "Svg/Icons/Feather/sun.svg",
+            "Svg/Icons/Feather/truck.svg",
+            "Svg/Icons/Feather/user.svg",
+            "Svg/Icons/Feather/wifi.svg",
+            "Svg/Icons/Feather/x-octagon.svg",
+            "Svg/Icons/Feather/zap.svg",
+        ];
+
+        /// <summary>
+        /// Filled Bootstrap Icons. MIT license.
+        /// </summary>
+        public static readonly string[] BootstrapIcons =
+        [
+            "Svg/Icons/Bootstrap/bell-fill.svg",
+            "Svg/Icons/Bootstrap/bookmark-star-fill.svg",
+            "Svg/Icons/Bootstrap/bug-fill.svg",
+            "Svg/Icons/Bootstrap/camera-fill.svg",
+            "Svg/Icons/Bootstrap/chat-dots-fill.svg",
+            "Svg/Icons/Bootstrap/cloud-fill.svg",
+            "Svg/Icons/Bootstrap/envelope-fill.svg",
+            "Svg/Icons/Bootstrap/gear-fill.svg",
+            "Svg/Icons/Bootstrap/geo-alt-fill.svg",
+            "Svg/Icons/Bootstrap/heart-fill.svg",
+            "Svg/Icons/Bootstrap/house-fill.svg",
+            "Svg/Icons/Bootstrap/lightning-fill.svg",
+            "Svg/Icons/Bootstrap/puzzle-fill.svg",
+            "Svg/Icons/Bootstrap/shield-fill-check.svg",
+            "Svg/Icons/Bootstrap/star-fill.svg",
+            "Svg/Icons/Bootstrap/trash-fill.svg",
+        ];
+
+        /// <summary>
+        /// Every icon in the corpus.
+        /// </summary>
+        public static readonly string[] Icons = [.. FeatherIcons, .. BootstrapIcons];
     }
 }

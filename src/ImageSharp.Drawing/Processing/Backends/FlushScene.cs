@@ -1198,9 +1198,14 @@ internal sealed partial class FlushScene : IDisposable
                 outputRect.X - (int)MathF.Floor(rawOutputBounds.Left),
                 outputRect.Y - (int)MathF.Floor(rawOutputBounds.Top));
 
+            // The output rectangle is in canvas coordinates. The write-back fill is placed at the destination offset, so
+            // the rectangle that the item reads moves by the same offset (it is not zero on a canvas of a region).
+            outputRect.Offset(command.DestinationOffset);
+
             controlItems[commandIndex] = new SceneControlItem(
                 new ApplySceneItem(
                     command.ApplyBarrier.Operation,
+                    command.ApplyBarrier.Effect,
                     outputRect,
                     outputRect,
                     command.ApplyBarrier.WriteBackOffset,

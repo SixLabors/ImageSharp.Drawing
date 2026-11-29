@@ -1,0 +1,1719 @@
+# Expected results of the resvg conformance test suite (linebender/resvg-test-suite, commit d8e0643), checked by
+# SvgResvgConformanceTests. Fetch the suite with: dotnet run tests/SvgTools/fetch-resvg-tests.cs
+#
+# Format: one line per test: <path under tests/> <outcome> [reason]. The outcome is pass, fail, or skip. A fail or skip
+# line needs a reason. The reason starts with its group, followed by a colon; the test summary counts failures by group.
+# A listed pass that fails, and a listed fail that passes, both fail the conformance test. Update this file only after
+# the outcome change is understood: promote a test that now passes, and never list a regression as a failure.
+# skip: results.csv marks the test as undefined behavior (chrome = 0). Such tests do not run.
+#
+# Pass criterion (see CountMismatchedPixels): each SVG draws into a transparent image of the size of its reference PNG.
+# Both images are compared in premultiplied RGBA, 8-bit. A pixel matches when every channel lies within the range of
+# that channel over the 3 x 3 neighbourhood in the other image, widened by 24; a pixel that does not match in either
+# direction is mismatched. A test passes with at most 40 mismatched pixels.
+#
+# Calibration (Chromium renders of the whole suite through tests/SvgTools/render-svg.cs at the reference size, compared
+# with the reference PNGs; tests outside the text category, because text depends on installed fonts):
+# - Of the 1146 tests that results.csv records as passed by Chrome, the Chromium render passes 90.8%. The pass rate stops
+#   rising at 40 pixels. The rest fail for reasons other than antialiasing: text inside non-text tests, sizing tests,
+#   systemLanguage, external files, and behavior that changed since Chrome 123.
+# - Of the 132 tests that results.csv records as failed by Chrome, the Chromium render passes 29.5%.
+# - Chromium renders that the criterion passes, changed on purpose: a 2 or 4 pixel shift fails 99.8% of them; a red
+#   channel change of 32 fails 99.7%, of 24 fails 6.8%. A 1 pixel shift is accepted inside the image.
+# - A nearest-neighbour criterion (distance 64, 60 pixels) passes about the same share of Chrome-passed tests (90.3%) but
+#   37.1% of Chrome-failed tests, and misses color changes up to 64. The range criterion was chosen for that reason.
+#
+# Text (phase 3). The runner loads the fonts of the suite (fonts/) and maps the generic families as the resvg
+# test harness does (serif Noto Serif, sans-serif Noto Sans, cursive Yellowtail, fantasy Sedgwick Ave Display,
+# monospace Noto Mono). Chromium with the same fonts (render-svg.cs --resvg-fonts) passes 59 of the 340 text tests that
+# are not undefined behavior. 253 text tests draw a 0.5 wide crosshair line. At 500 px its horizontal stroke covers
+# y = 249.375 to 250.625, so rows 249 and 250 each have an exact coverage of 0.625 (alpha 159); this renderer gives
+# 159 and 159. The reference and Chromium give 128 and 192: tiny-skia and Skia sample coverage on 4 sub-rows per pixel,
+# which moves both edges to the next quarter pixel (249.5 and 250.75), 1/8 pixel lower. Across rows the coverage is
+# exact in all three (the vertical stroke gives 159 or 160 in columns 249 and 250). The same quantization shows on the
+# 0.5 wide path in painting/stroke/control-points-clamping-1 (rows 161 to 163: exact 32/255/32, reference 0/255/64),
+# where the full middle row keeps it inside the criterion. With no full row between them, row 250 of the crosshair
+# differs by 33 from its neighbourhood range, which alone gives about 240 mismatched pixels, so those tests fail with
+# reason "text: rasterization" whenever the rest of the image matches. The criterion is unchanged. The test summary
+# counts, for information, the failing text tests whose mismatched pixels all lie on the crosshair line, for this
+# renderer and, with RESVG_CHROMIUM_RENDERS set, for Chromium renders.
+#
+filters/enable-background/accumulate-with-new.svg fail specification: BackgroundImage, BackgroundAlpha, and enable-background are not supported; Filter Effects removed them and Chromium renders the same
+filters/enable-background/accumulate.svg pass
+filters/enable-background/filter-on-shape.svg fail specification: BackgroundImage, BackgroundAlpha, and enable-background are not supported; Filter Effects removed them and Chromium renders the same
+filters/enable-background/inherit.svg fail specification: BackgroundImage, BackgroundAlpha, and enable-background are not supported; Filter Effects removed them and Chromium renders the same
+filters/enable-background/new-with-invalid-region-1.svg pass
+filters/enable-background/new-with-invalid-region-2.svg pass
+filters/enable-background/new-with-invalid-region-3.svg pass
+filters/enable-background/new-with-region.svg fail specification: BackgroundImage, BackgroundAlpha, and enable-background are not supported; Filter Effects removed them and Chromium renders the same
+filters/enable-background/new.svg fail specification: BackgroundImage, BackgroundAlpha, and enable-background are not supported; Filter Effects removed them and Chromium renders the same
+filters/enable-background/shapes-after-filter.svg fail specification: BackgroundImage, BackgroundAlpha, and enable-background are not supported; Filter Effects removed them and Chromium renders the same
+filters/enable-background/stop-on-the-first-new-1.svg fail specification: BackgroundImage, BackgroundAlpha, and enable-background are not supported; Filter Effects removed them and Chromium renders the same
+filters/enable-background/stop-on-the-first-new-2.svg fail specification: BackgroundImage, BackgroundAlpha, and enable-background are not supported; Filter Effects removed them and Chromium renders the same
+filters/enable-background/with-clip-path.svg fail specification: BackgroundImage, BackgroundAlpha, and enable-background are not supported; Filter Effects removed them and Chromium renders the same
+filters/enable-background/with-filter-on-the-same-element.svg fail specification: BackgroundImage, BackgroundAlpha, and enable-background are not supported; Filter Effects removed them and Chromium renders the same
+filters/enable-background/with-filter.svg fail specification: BackgroundImage, BackgroundAlpha, and enable-background are not supported; Filter Effects removed them and Chromium renders the same
+filters/enable-background/with-mask.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+filters/enable-background/with-opacity-1.svg fail specification: BackgroundImage, BackgroundAlpha, and enable-background are not supported; Filter Effects removed them and Chromium renders the same
+filters/enable-background/with-opacity-2.svg fail specification: BackgroundImage, BackgroundAlpha, and enable-background are not supported; Filter Effects removed them and Chromium renders the same
+filters/enable-background/with-opacity-3.svg fail specification: BackgroundImage, BackgroundAlpha, and enable-background are not supported; Filter Effects removed them and Chromium renders the same
+filters/enable-background/with-opacity-4.svg fail specification: BackgroundImage, BackgroundAlpha, and enable-background are not supported; Filter Effects removed them and Chromium renders the same
+filters/enable-background/with-transform.svg fail specification: BackgroundImage, BackgroundAlpha, and enable-background are not supported; Filter Effects removed them and Chromium renders the same
+filters/feBlend/empty.svg pass
+filters/feBlend/mode=color-burn.svg pass
+filters/feBlend/mode=darken.svg pass
+filters/feBlend/mode=hue.svg pass
+filters/feBlend/mode=lighten.svg pass
+filters/feBlend/mode=multiply.svg pass
+filters/feBlend/mode=normal.svg pass
+filters/feBlend/mode=screen.svg pass
+filters/feBlend/with-subregion-on-input-1.svg pass
+filters/feBlend/with-subregion-on-input-2.svg pass
+filters/feColorMatrix/invalid-type.svg pass
+filters/feColorMatrix/type=hueRotate-without-an-angle.svg pass
+filters/feColorMatrix/type=hueRotate.svg pass
+filters/feColorMatrix/type=luminanceToAlpha.svg pass
+filters/feColorMatrix/type=matrix-with-empty-values.svg pass
+filters/feColorMatrix/type=matrix-with-non-normalized-values.svg pass
+filters/feColorMatrix/type=matrix-with-not-enough-values.svg pass
+filters/feColorMatrix/type=matrix-with-too-many-values.svg pass
+filters/feColorMatrix/type=matrix-without-values.svg pass
+filters/feColorMatrix/type=matrix.svg pass
+filters/feColorMatrix/type=saturate-with-a-large-coefficient.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+filters/feColorMatrix/type=saturate-with-negative-coefficient.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+filters/feColorMatrix/type=saturate-without-a-coefficient.svg pass
+filters/feColorMatrix/type=saturate.svg pass
+filters/feColorMatrix/without-a-type.svg pass
+filters/feColorMatrix/without-attributes.svg pass
+filters/feComponentTransfer/invalid-type.svg pass
+filters/feComponentTransfer/mixed-types.svg pass
+filters/feComponentTransfer/no-children.svg pass
+filters/feComponentTransfer/type=discrete-on-blue.svg pass
+filters/feComponentTransfer/type=gamma-on-blue.svg pass
+filters/feComponentTransfer/type=gamma-with-an-invalid-offset.svg pass
+filters/feComponentTransfer/type=gamma-with-invalid-values.svg pass
+filters/feComponentTransfer/type=identity-on-all.svg pass
+filters/feComponentTransfer/type=linear-on-blue.svg pass
+filters/feComponentTransfer/type=linear-with-invalid-values.svg pass
+filters/feComponentTransfer/type=linear-with-large-values.svg pass
+filters/feComponentTransfer/type=table-and-tableValues=1-0-1.svg pass
+filters/feComponentTransfer/type=table-and-tableValues=1.svg pass
+filters/feComponentTransfer/type=table-and-tableValues=100--100.svg pass
+filters/feComponentTransfer/type=table-and-tableValues=1px.svg pass
+filters/feComponentTransfer/type=table-on-alpha.svg pass
+filters/feComponentTransfer/type=table-on-blue-twice.svg pass
+filters/feComponentTransfer/type=table-on-blue-with-sRGB-interpolation.svg pass
+filters/feComponentTransfer/type=table-on-blue.svg pass
+filters/feComponentTransfer/type=table-with-an-empty-tableValues.svg pass
+filters/feComponentTransfer/type=table-with-large-values.svg pass
+filters/feComponentTransfer/type=table-without-tableValues.svg pass
+filters/feComposite/default-operator.svg pass
+filters/feComposite/empty.svg pass
+filters/feComposite/invalid-operator.svg pass
+filters/feComposite/operator=arithmetic-and-invalid-k1-4.svg pass
+filters/feComposite/operator=arithmetic-on-sRGB.svg pass
+filters/feComposite/operator=arithmetic-with-large-k1-4.svg pass
+filters/feComposite/operator=arithmetic-with-opacity-on-sRGB.svg pass
+filters/feComposite/operator=arithmetic-with-opacity.svg pass
+filters/feComposite/operator=arithmetic-with-some-k1-4.svg pass
+filters/feComposite/operator=arithmetic-without-k1-4.svg pass
+filters/feComposite/operator=arithmetic.svg pass
+filters/feComposite/operator=atop.svg pass
+filters/feComposite/operator=in.svg pass
+filters/feComposite/operator=out.svg pass
+filters/feComposite/operator=over.svg pass
+filters/feComposite/operator=xor.svg pass
+filters/feComposite/with-subregion-on-input-1.svg pass
+filters/feComposite/with-subregion-on-input-2.svg pass
+filters/feConvolveMatrix/bias=-0.5.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+filters/feConvolveMatrix/bias=0.5.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+filters/feConvolveMatrix/bias=9999.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+filters/feConvolveMatrix/custom-divisor.svg pass
+filters/feConvolveMatrix/divisor=0.svg fail specification: Filter Effects uses the default divisor when divisor is 0; the reference follows SVG 1.1, where it is an error and the element does not draw; Chromium renders the same as this render
+filters/feConvolveMatrix/edgeMode=none.svg fail reference: where the two translucent squares of the pattern overlap, the reference has alpha 196 instead of the 239 of the source, which a kernel that sums to its divisor keeps; this render matches the Chromium oracle (0 mismatched pixels), which fails the same way
+filters/feConvolveMatrix/edgeMode=wrap-with-matrix-larger-than-target.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+filters/feConvolveMatrix/edgeMode=wrap.svg fail reference: where the two translucent squares of the pattern overlap, the reference has alpha 196 instead of the 239 of the source, which a kernel that sums to its divisor keeps; this render matches the Chromium oracle (0 mismatched pixels), which fails the same way
+filters/feConvolveMatrix/empty-kernelMatrix.svg fail specification: Filter Effects makes the primitive a pass-through when kernelMatrix does not have orderX * orderY entries; the reference (an error in SVG 1.1) and Chromium (a transparent result) draw nothing
+filters/feConvolveMatrix/kernelMatrix-with-not-enough-values.svg fail specification: Filter Effects makes the primitive a pass-through when kernelMatrix does not have orderX * orderY entries; the reference (an error in SVG 1.1) and Chromium (a transparent result) draw nothing
+filters/feConvolveMatrix/kernelMatrix-with-too-many-values.svg fail specification: Filter Effects makes the primitive a pass-through when kernelMatrix does not have orderX * orderY entries; the reference (an error in SVG 1.1) and Chromium (a transparent result) draw nothing
+filters/feConvolveMatrix/kernelMatrix-with-zero-sum-and-no-divisor.svg pass
+filters/feConvolveMatrix/no-kernelMatrix.svg fail specification: Filter Effects makes the primitive a pass-through when kernelMatrix does not have orderX * orderY entries; the reference (an error in SVG 1.1) and Chromium (a transparent result) draw nothing
+filters/feConvolveMatrix/order-with-a-negative-value-1.svg fail specification: an order below 1 cannot match the entry count of kernelMatrix, which makes the primitive a pass-through in Filter Effects; the reference (an error in SVG 1.1) and Chromium (a transparent result) draw nothing
+filters/feConvolveMatrix/order-with-a-negative-value-2.svg fail specification: an order below 1 cannot match the entry count of kernelMatrix, which makes the primitive a pass-through in Filter Effects; the reference (an error in SVG 1.1) and Chromium (a transparent result) draw nothing
+filters/feConvolveMatrix/order=0.svg fail specification: an order below 1 cannot match the entry count of kernelMatrix, which makes the primitive a pass-through in Filter Effects; the reference (an error in SVG 1.1) and Chromium (a transparent result) draw nothing
+filters/feConvolveMatrix/order=4-2.svg fail reference: where the two translucent squares of the pattern overlap, the reference has alpha 196 instead of the 239 of the source, which a kernel that sums to its divisor keeps; this render matches the Chromium oracle (0 mismatched pixels), which fails the same way
+filters/feConvolveMatrix/order=4-4.svg fail reference: where the two translucent squares of the pattern overlap, the reference has alpha 196 instead of the 239 of the source, which a kernel that sums to its divisor keeps; this render matches the Chromium oracle (0 mismatched pixels), which fails the same way
+filters/feConvolveMatrix/order=4.svg fail reference: where the two translucent squares of the pattern overlap, the reference has alpha 196 instead of the 239 of the source, which a kernel that sums to its divisor keeps; this render matches the Chromium oracle (0 mismatched pixels), which fails the same way
+filters/feConvolveMatrix/preserveAlpha=true.svg fail reference: where the two translucent squares of the pattern overlap, the reference has alpha 196 instead of the 239 of the source, which a kernel that sums to its divisor keeps; this render matches the Chromium oracle (0 mismatched pixels), which fails the same way
+filters/feConvolveMatrix/targetX=-1.svg fail specification: Filter Effects makes feConvolveMatrix a pass-through on unfulfilled preconditions, here a target outside the kernel; the reference (an error in SVG 1.1) and Chromium (a transparent result) draw nothing
+filters/feConvolveMatrix/targetX=0.svg fail reference: where the two translucent squares of the pattern overlap, the reference has alpha 196 instead of the 239 of the source, which a kernel that sums to its divisor keeps; this render matches the Chromium oracle (0 mismatched pixels), which fails the same way
+filters/feConvolveMatrix/targetX=2.svg fail reference: where the two translucent squares of the pattern overlap, the reference has alpha 196 instead of the 239 of the source, which a kernel that sums to its divisor keeps; this render matches the Chromium oracle (0 mismatched pixels), which fails the same way
+filters/feConvolveMatrix/targetX=3.svg fail specification: Filter Effects makes feConvolveMatrix a pass-through on unfulfilled preconditions, here a target outside the kernel; the reference (an error in SVG 1.1) and Chromium (a transparent result) draw nothing
+filters/feConvolveMatrix/unset-order.svg fail reference: where the two translucent squares of the pattern overlap, the reference has alpha 196 instead of the 239 of the source, which a kernel that sums to its divisor keeps; this render matches the Chromium oracle (0 mismatched pixels), which fails the same way
+filters/feDiffuseLighting/complex-transform.svg fail reference: the reference renders the relief flatter, as if surfaceScale and the light heights were device pixels at the 500 px size; Filter Effects gives them in user units, and Chromium renders the same as this render (20255 mismatched pixels against the reference)
+filters/feDiffuseLighting/diffuseConstant=-1.svg pass
+filters/feDiffuseLighting/diffuseConstant=0.svg pass
+filters/feDiffuseLighting/diffuseConstant=5.svg pass
+filters/feDiffuseLighting/lighting-color=currentColor-without-color.svg pass
+filters/feDiffuseLighting/lighting-color=currentColor.svg fail reference: the reference renders the relief flatter, as if surfaceScale and the light heights were device pixels at the 500 px size; Filter Effects gives them in user units, and Chromium renders the same as this render (25024 mismatched pixels against the reference)
+filters/feDiffuseLighting/lighting-color=hsla.svg fail reference: the reference renders the relief flatter, as if surfaceScale and the light heights were device pixels at the 500 px size; Filter Effects gives them in user units, and Chromium renders the same as this render (21173 mismatched pixels against the reference)
+filters/feDiffuseLighting/lighting-color=inherit.svg fail reference: the reference renders the relief flatter, as if surfaceScale and the light heights were device pixels at the 500 px size; Filter Effects gives them in user units, and Chromium renders the same as this render (53525 mismatched pixels against the reference)
+filters/feDiffuseLighting/lighting-color=seagreen.svg fail reference: the reference renders the relief flatter, as if surfaceScale and the light heights were device pixels at the 500 px size; Filter Effects gives them in user units, and Chromium renders the same as this render (25024 mismatched pixels against the reference)
+filters/feDiffuseLighting/linearRGB-color-interpolation.svg fail reference: the reference renders the relief flatter, as if surfaceScale and the light heights were device pixels at the 500 px size; Filter Effects gives them in user units, and Chromium renders the same as this render (30594 mismatched pixels against the reference)
+filters/feDiffuseLighting/multiple-light-sources.svg fail reference: the reference renders the relief flatter, as if surfaceScale and the light heights were device pixels at the 500 px size; Filter Effects gives them in user units, and Chromium renders the same as this render (53525 mismatched pixels against the reference)
+filters/feDiffuseLighting/no-light-source.svg pass
+filters/feDiffuseLighting/single-light-source-with-comment.svg fail reference: the reference renders the relief flatter, as if surfaceScale and the light heights were device pixels at the 500 px size; Filter Effects gives them in user units, and Chromium renders the same as this render (53525 mismatched pixels against the reference)
+filters/feDiffuseLighting/single-light-source-with-desc.svg fail reference: the reference renders the relief flatter, as if surfaceScale and the light heights were device pixels at the 500 px size; Filter Effects gives them in user units, and Chromium renders the same as this render (53525 mismatched pixels against the reference)
+filters/feDiffuseLighting/single-light-source-with-invalid-child.svg fail reference: the reference renders the relief flatter, as if surfaceScale and the light heights were device pixels at the 500 px size; Filter Effects gives them in user units, and Chromium renders the same as this render (53525 mismatched pixels against the reference)
+filters/feDiffuseLighting/single-light-source-with-title-and-desc.svg fail reference: the reference renders the relief flatter, as if surfaceScale and the light heights were device pixels at the 500 px size; Filter Effects gives them in user units, and Chromium renders the same as this render (53525 mismatched pixels against the reference)
+filters/feDiffuseLighting/single-light-source-with-title.svg fail reference: the reference renders the relief flatter, as if surfaceScale and the light heights were device pixels at the 500 px size; Filter Effects gives them in user units, and Chromium renders the same as this render (53525 mismatched pixels against the reference)
+filters/feDiffuseLighting/single-light-source.svg fail reference: the reference renders the relief flatter, as if surfaceScale and the light heights were device pixels at the 500 px size; Filter Effects gives them in user units, and Chromium renders the same as this render (53525 mismatched pixels against the reference)
+filters/feDiffuseLighting/surfaceScale=-10.svg fail reference: the reference renders the relief flatter, as if surfaceScale and the light heights were device pixels at the 500 px size; Filter Effects gives them in user units, and Chromium renders the same as this render (53525 mismatched pixels against the reference)
+filters/feDiffuseLighting/surfaceScale=0.svg pass
+filters/feDiffuseLighting/surfaceScale=1.33.svg pass
+filters/feDiffuseLighting/surfaceScale=5.svg fail reference: the reference renders the relief flatter, as if surfaceScale and the light heights were device pixels at the 500 px size; Filter Effects gives them in user units, and Chromium renders the same as this render (19403 mismatched pixels against the reference)
+filters/feDisplacementMap/simple-case.svg pass
+filters/feDistantLight/default-attributes.svg pass
+filters/feDistantLight/negative-azimuth-and-elevation.svg pass
+filters/feDistantLight/only-azimuth.svg pass
+filters/feDistantLight/only-elevation.svg pass
+filters/feDropShadow/hsla-color.svg pass
+filters/feDropShadow/only-stdDeviation.svg pass
+filters/feDropShadow/stdDeviation=0.svg pass
+filters/feDropShadow/with-flood-color.svg pass
+filters/feDropShadow/with-flood-opacity.svg pass
+filters/feDropShadow/with-offset-clipped.svg pass
+filters/feDropShadow/with-offset.svg pass
+filters/feDropShadow/with-percent-offset.svg pass
+filters/feFlood/complex-transform.svg pass
+filters/feFlood/default-values.svg pass
+filters/feFlood/partial-subregion.svg pass
+filters/feFlood/seagreen.svg pass
+filters/feFlood/subregion-inheritance.svg pass
+filters/feFlood/subregion-with-primitiveUnits=objectBoundingBox.svg pass
+filters/feFlood/with-opacity-on-target-element.svg pass
+filters/feFlood/with-opacity.svg pass
+filters/feGaussianBlur/complex-transform.svg pass
+filters/feGaussianBlur/empty-stdDeviation.svg pass
+filters/feGaussianBlur/huge-stdDeviation.svg fail reference: the reference limits the standard deviation; this render follows Filter Effects (the input is clipped to the filter region, so the blur leaves almost nothing); Chromium limits it differently and fails too
+filters/feGaussianBlur/negative-stdDeviation.svg pass
+filters/feGaussianBlur/no-stdDeviation.svg pass
+filters/feGaussianBlur/simple-case.svg pass
+filters/feGaussianBlur/small-stdDeviation.svg pass
+filters/feGaussianBlur/stdDeviation-with-multiple-values.svg pass
+filters/feGaussianBlur/stdDeviation-with-two-different-values.svg pass
+filters/feGaussianBlur/stdDeviation-with-two-values.svg pass
+filters/feGaussianBlur/stdDeviation=0-5.svg pass
+filters/feGaussianBlur/stdDeviation=5-0.svg pass
+filters/feGaussianBlur/tiny-stdDeviation.svg pass
+filters/feImage/chained-feImage.svg pass
+filters/feImage/embedded-png.svg pass
+filters/feImage/empty.svg pass
+filters/feImage/link-on-an-element-with-complex-transform.svg pass
+filters/feImage/link-on-an-element-with-transform.svg pass
+filters/feImage/link-to-an-element-outside-defs-1.svg pass
+filters/feImage/link-to-an-element-outside-defs-2.svg pass
+filters/feImage/link-to-an-element-with-opacity.svg pass
+filters/feImage/link-to-an-element-with-transform.svg pass
+filters/feImage/link-to-an-element.svg pass
+filters/feImage/link-to-an-invalid-element.svg pass
+filters/feImage/link-to-g.svg pass
+filters/feImage/link-to-use.svg pass
+filters/feImage/preserveAspectRatio=none.svg pass
+filters/feImage/recursive-links-1.svg pass
+filters/feImage/recursive-links-2.svg pass
+filters/feImage/self-recursive.svg pass
+filters/feImage/simple-case.svg fail image: the file reference ../../../resources/... leaves ResourceBaseDirectory, which the runner sets to the test directory, so the security rule refuses it
+filters/feImage/svg.svg fail image: the file reference ../../../resources/... leaves ResourceBaseDirectory, which the runner sets to the test directory, so the security rule refuses it
+filters/feImage/with-subregion-1.svg pass
+filters/feImage/with-subregion-2.svg pass
+filters/feImage/with-subregion-3.svg pass
+filters/feImage/with-subregion-4.svg pass
+filters/feImage/with-subregion-5.svg pass
+filters/feImage/with-x-y-and-protruding-subregion-1.svg pass
+filters/feImage/with-x-y-and-protruding-subregion-2.svg pass
+filters/feImage/with-x-y.svg pass
+filters/feMerge/color-interpolation-filters=linearRGB.svg pass
+filters/feMerge/color-interpolation-filters=sRGB.svg pass
+filters/feMerge/complex-transform.svg pass
+filters/feMorphology/empty-radius.svg pass
+filters/feMorphology/huge-radius.svg pass
+filters/feMorphology/negative-radius.svg pass
+filters/feMorphology/no-radius.svg pass
+filters/feMorphology/operator=dilate.svg pass
+filters/feMorphology/radius-with-too-many-values.svg pass
+filters/feMorphology/radius=0.5-with-objectBoundingBox.svg pass
+filters/feMorphology/radius=0.5.svg pass
+filters/feMorphology/radius=1-10.svg pass
+filters/feMorphology/radius=10-0.svg pass
+filters/feMorphology/radius=10-1.svg pass
+filters/feMorphology/simple-case.svg pass
+filters/feMorphology/source-with-opacity.svg pass
+filters/feMorphology/zero-radius.svg pass
+filters/feOffset/complex-transform.svg pass
+filters/feOffset/fractional-offset.svg pass
+filters/feOffset/negative-offset.svg pass
+filters/feOffset/no-offset.svg pass
+filters/feOffset/only-dx.svg pass
+filters/feOffset/only-dy.svg pass
+filters/feOffset/percentage-values.svg pass
+filters/feOffset/simple-case.svg pass
+filters/feOffset/with-primitiveUnits=objectBoundingBox.svg pass
+filters/fePointLight/complex-transform.svg fail reference: the reference renders the relief flatter, as if surfaceScale and the light heights were device pixels at the 500 px size; Filter Effects gives them in user units, and Chromium renders the same as this render (518 mismatched pixels against the reference)
+filters/fePointLight/custom-attributes.svg pass
+filters/fePointLight/default-attributes.svg pass
+filters/fePointLight/primitiveUnits=objectBoundingBox.svg pass
+filters/feSpecularLighting/lighting-color=hsla.svg pass
+filters/feSpecularLighting/specularExponent=0.svg fail reference: the reference does not draw the element for a specularExponent outside 1 to 128; SVG 1.1 gives that range without an error rule, and this render clamps the exponent to 1 as Chromium does (173263 mismatched pixels)
+filters/feSpecularLighting/specularExponent=256.svg fail reference: the small highlight differs around its edge; this render clamps the exponent to 128 as Chromium does, which fails by 110 pixels too; the cause in the reference is not established
+filters/feSpecularLighting/with-feDistantLight.svg fail reference: the reference renders the relief flatter, as if surfaceScale and the light heights were device pixels at the 500 px size; Filter Effects gives them in user units, and Chromium renders the same as this render (37519 mismatched pixels against the reference)
+filters/feSpecularLighting/with-fePointLight.svg fail reference: the reference renders the relief flatter, as if surfaceScale and the light heights were device pixels at the 500 px size; Filter Effects gives them in user units, and Chromium renders the same as this render (31516 mismatched pixels against the reference)
+filters/feSpecularLighting/with-feSpotLight-and-specular-and-exponent.svg fail reference: the reference renders the relief flatter, as if surfaceScale and the light heights were device pixels at the 500 px size; Filter Effects gives them in user units, and Chromium renders the same as this render (19293 mismatched pixels against the reference)
+filters/feSpecularLighting/with-feSpotLight-and-specularConstant=5.svg fail reference: the reference gives the saturated highlight a lower alpha; this render follows the specular equation with alpha max(Sr, Sg, Sb) on a premultiplied result, as Chromium does (166150 mismatched pixels)
+filters/feSpecularLighting/with-feSpotLight.svg pass
+filters/feSpotLight/complex-transform.svg fail reference: the reference renders the relief flatter, as if surfaceScale and the light heights were device pixels at the 500 px size; Filter Effects gives them in user units, and Chromium renders the same as this render (518 mismatched pixels against the reference)
+filters/feSpotLight/custom-attributes.svg fail reference: the reference renders the relief flatter, as if surfaceScale and the light heights were device pixels at the 500 px size; Filter Effects gives them in user units, and Chromium renders the same as this render (34768 mismatched pixels against the reference)
+filters/feSpotLight/default-attributes.svg pass
+filters/feSpotLight/limitingConeAngle-anti-aliasing.svg pass
+filters/feSpotLight/limitingConeAngle=-30.svg pass
+filters/feSpotLight/limitingConeAngle=0.svg pass
+filters/feSpotLight/limitingConeAngle=30.svg pass
+filters/feSpotLight/primitiveUnits=objectBoundingBox.svg pass
+filters/feSpotLight/specularExponent=-10.svg pass
+filters/feSpotLight/specularExponent=0.5.svg pass
+filters/feSpotLight/specularExponent=10.svg pass
+filters/feSpotLight/with-all-pointsAt.svg pass
+filters/feTile/complex-transform.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+filters/feTile/empty-region.svg pass
+filters/feTile/simple-case.svg pass
+filters/feTile/with-region.svg pass
+filters/feTile/with-subregion-1.svg pass
+filters/feTile/with-subregion-2.svg pass
+filters/feTile/with-subregion-3.svg pass
+filters/feTurbulence/baseFrequency=-0.05.svg pass
+filters/feTurbulence/baseFrequency=0.01.svg pass
+filters/feTurbulence/baseFrequency=0.05--0.01.svg pass
+filters/feTurbulence/baseFrequency=0.05-0.01.svg pass
+filters/feTurbulence/baseFrequency=0.05-0.05.svg pass
+filters/feTurbulence/baseFrequency=0.05-0.svg pass
+filters/feTurbulence/color-interpolation-filters=sRGB.svg pass
+filters/feTurbulence/complex-transform.svg pass
+filters/feTurbulence/no-attributes.svg pass
+filters/feTurbulence/numOctaves=-1.svg pass
+filters/feTurbulence/numOctaves=0.svg pass
+filters/feTurbulence/numOctaves=5.svg pass
+filters/feTurbulence/primitiveUnits=objectBoundingBox.svg pass
+filters/feTurbulence/seed=-20.svg pass
+filters/feTurbulence/seed=1.5.svg pass
+filters/feTurbulence/seed=20.svg pass
+filters/feTurbulence/stitchTiles=stitch.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+filters/feTurbulence/type=fractalNoise.svg pass
+filters/feTurbulence/type=invalid.svg pass
+filters/filter-functions/blur-function-mm-value.svg pass
+filters/filter-functions/blur-function-negative-value.svg pass
+filters/filter-functions/blur-function-no-values.svg pass
+filters/filter-functions/blur-function-percent-value.svg pass
+filters/filter-functions/blur-function-two-values.svg pass
+filters/filter-functions/blur-function.svg fail specification: blur(4) has a length without a unit, which CSS refuses, so the filter is ignored; Chromium refuses it too; the reference accepts it
+filters/filter-functions/color-adjust-functions-0percent.svg fail text: rasterization: the 8 px labels differ from the reference by 46 pixels; the filtered squares match (Chromium differs by 188)
+filters/filter-functions/color-adjust-functions-100percent.svg fail text: rasterization: the 8 px labels differ from the reference by 46 pixels; the filtered squares match (Chromium differs by 188)
+filters/filter-functions/color-adjust-functions-2.svg fail text: rasterization: the 8 px labels differ from the reference by 46 pixels; the filtered squares match (Chromium differs by 188)
+filters/filter-functions/color-adjust-functions-200percent.svg fail text: rasterization: the 8 px labels differ from the reference by 46 pixels; the filtered squares match (Chromium differs by 188)
+filters/filter-functions/color-adjust-functions-50percent.svg fail text: rasterization: the 8 px labels differ from the reference by 46 pixels; the filtered squares match (Chromium differs by 188)
+filters/filter-functions/color-adjust-functions-default-value.svg fail text: rasterization: the 8 px labels differ from the reference by 46 pixels; the filtered squares match (Chromium differs by 188)
+filters/filter-functions/color-adjust-functions-negative.svg fail text: rasterization: the 8 px labels differ from the reference by 46 pixels; the filtered squares match (Chromium differs by 188)
+filters/filter-functions/drop-shadow-function-color-as-attribute.svg pass
+filters/filter-functions/drop-shadow-function-color-last.svg pass
+filters/filter-functions/drop-shadow-function-comma-spearated.svg pass
+filters/filter-functions/drop-shadow-function-currentColor.svg pass
+filters/filter-functions/drop-shadow-function-em-values.svg pass
+filters/filter-functions/drop-shadow-function-extra-value.svg pass
+filters/filter-functions/drop-shadow-function-filter-region.svg pass
+filters/filter-functions/drop-shadow-function-mm-values.svg pass
+filters/filter-functions/drop-shadow-function-no-color.svg pass
+filters/filter-functions/drop-shadow-function-no-values.svg pass
+filters/filter-functions/drop-shadow-function-only-X-offset.svg pass
+filters/filter-functions/drop-shadow-function-only-offset.svg pass
+filters/filter-functions/drop-shadow-function-percent-values.svg pass
+filters/filter-functions/drop-shadow-function.svg pass
+filters/filter-functions/grayscale-and-opacity.svg pass
+filters/filter-functions/hue-rotate-function-0.25turn.svg pass
+filters/filter-functions/hue-rotate-function-45.svg pass
+filters/filter-functions/hue-rotate-function-45deg.svg pass
+filters/filter-functions/hue-rotate-function-45grad.svg pass
+filters/filter-functions/hue-rotate-function-45rad.svg pass
+filters/filter-functions/hue-rotate-function-999deg.svg pass
+filters/filter-functions/hue-rotate-function-default-value.svg pass
+filters/filter-functions/hue-rotate-function-zero.svg pass
+filters/filter-functions/nested-filters.svg pass
+filters/filter-functions/one-invalid-function-in-list.svg pass
+filters/filter-functions/one-invalid-url-in-list.svg fail specification: a reference to a missing filter makes the whole filter list ignored (Filter Effects), so the element draws without a filter; Chromium and the reference skip only that entry
+filters/filter-functions/two-drop-shadow-function.svg pass
+filters/filter-functions/two-exact-urls.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+filters/filter-functions/two-urls.svg pass
+filters/filter-functions/url-and-grayscale.svg pass
+filters/filter/color-interpolation-filters=sRGB.svg pass
+filters/filter/complex-order-and-xlink-href.svg fail specification: href on filter is not followed; Filter Effects removed it and Chromium renders the same
+filters/filter/content-outside-the-canvas-2.svg pass
+filters/filter/content-outside-the-canvas.svg pass
+filters/filter/default-color-interpolation-filters.svg pass
+filters/filter/everything-via-xlink-href.svg fail specification: href on filter is not followed; Filter Effects removed it and Chromium renders the same
+filters/filter/global-transform.svg pass
+filters/filter/huge-region.svg pass
+filters/filter/in-to-invalid-1.svg pass
+filters/filter/in-to-invalid-2.svg pass
+filters/filter/in=BackgroundAlpha-with-enable-background.svg fail specification: BackgroundImage, BackgroundAlpha, and enable-background are not supported; Filter Effects removed them and Chromium renders the same
+filters/filter/in=BackgroundAlpha.svg fail specification: BackgroundImage, BackgroundAlpha, and enable-background are not supported; Filter Effects removed them and Chromium renders the same
+filters/filter/in=BackgroundImage-with-enable-background.svg fail specification: BackgroundImage, BackgroundAlpha, and enable-background are not supported; Filter Effects removed them and Chromium renders the same
+filters/filter/in=BackgroundImage.svg pass
+filters/filter/in=FillPaint-on-g-without-children.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+filters/filter/in=FillPaint-with-gradient.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+filters/filter/in=FillPaint-with-pattern.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+filters/filter/in=FillPaint-with-target-on-g.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+filters/filter/in=FillPaint.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+filters/filter/in=SourceAlpha.svg pass
+filters/filter/in=StrokePaint.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+filters/filter/initial-transform.svg pass
+filters/filter/invalid-FuncIRI.svg fail specification: a reference to a missing filter makes the filter ignored and the element draws (Filter Effects); the reference does not draw it (SVG 1.1); Chromium renders the same as this renderer
+filters/filter/invalid-filterUnits.svg pass
+filters/filter/invalid-primitive-1.svg pass
+filters/filter/invalid-primitive-2.svg pass
+filters/filter/invalid-region.svg pass
+filters/filter/invalid-subregion.svg pass
+filters/filter/invalid-xlink-href.svg pass
+filters/filter/multiple-primitives-1.svg pass
+filters/filter/multiple-primitives-2.svg pass
+filters/filter/multiple-primitives-3.svg pass
+filters/filter/multiple-primitives-4.svg pass
+filters/filter/negative-subregion.svg fail reference: the reference clips the input of a primitive to its subregion; Filter Effects clips only the result, and Chromium renders the same
+filters/filter/no-children.svg pass
+filters/filter/none.svg pass
+filters/filter/on-a-thin-rect.svg pass
+filters/filter/on-a-vertical-line.svg pass
+filters/filter/on-an-empty-group-1.svg pass
+filters/filter/on-an-empty-group-2.svg pass
+filters/filter/on-group-with-child-outside-of-canvas.svg pass
+filters/filter/on-the-root-svg.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+filters/filter/on-zero-sized-shape.svg pass
+filters/filter/path-bbox.svg pass
+filters/filter/primitiveUnits=objectBoundingBox.svg pass
+filters/filter/recursive-xlink-href.svg pass
+filters/filter/region-with-stroke.svg pass
+filters/filter/self-recursive-xlink-href.svg pass
+filters/filter/simple-case.svg pass
+filters/filter/some-attributes-via-xlink-href.svg fail specification: href on filter is not followed; Filter Effects removed it and Chromium renders the same
+filters/filter/subregion-and-primitiveUnits=objectBoundingBox-1.svg fail reference: the reference clips the input of a primitive to its subregion; Filter Effects clips only the result, and Chromium renders the same apart from the crosshair line
+filters/filter/subregion-and-primitiveUnits=objectBoundingBox-2.svg fail reference: the reference clips the input of a primitive to its subregion; Filter Effects clips only the result, and Chromium renders the same apart from the crosshair line
+filters/filter/subregion-bigger-that-region.svg pass
+filters/filter/transform-on-filter.svg pass
+filters/filter/transform-on-shape-with-filter-region.svg pass
+filters/filter/transform-on-shape.svg pass
+filters/filter/unresolved-xlink-href.svg pass
+filters/filter/with-clip-path-and-mask.svg pass
+filters/filter/with-clip-path.svg pass
+filters/filter/with-mask-on-parent.svg pass
+filters/filter/with-mask.svg pass
+filters/filter/with-multiple-transforms-1.svg pass
+filters/filter/with-multiple-transforms-2.svg pass
+filters/filter/with-region-and-filterUnits=userSpaceOnUse.svg pass
+filters/filter/with-region-and-subregion.svg fail specification: the filter region clips the input of every primitive (Filter Effects), which Chromium does not do; the reference also clips the input to the primitive subregion
+filters/filter/with-region-outside-the-canvas.svg pass
+filters/filter/with-region-outside-the-viewbox.svg pass
+filters/filter/with-region.svg pass
+filters/filter/with-subregion-1.svg fail reference: the reference clips the input of a primitive to its subregion; Filter Effects clips only the result, and Chromium renders the same
+filters/filter/with-subregion-2.svg fail reference: the reference clips the input of a primitive to its subregion; Filter Effects clips only the result, and Chromium renders the same
+filters/filter/with-subregion-3.svg pass
+filters/filter/with-transform-outside-of-canvas.svg pass
+filters/filter/without-region-and-filterUnits=userSpaceOnUse.svg pass
+filters/filter/zero-sized-subregion.svg pass
+filters/flood-color/hsla-color.svg pass
+filters/flood-color/inheritance-1.svg pass
+filters/flood-color/inheritance-2.svg pass
+filters/flood-color/inheritance-3.svg pass
+filters/flood-color/inheritance-4.svg pass
+filters/flood-color/inheritance-5.svg pass
+filters/flood-color/simple-case.svg pass
+filters/flood-opacity/50percent.svg pass
+filters/flood-opacity/simple-case.svg pass
+masking/clip-rule/clip-rule=evenodd.svg pass
+masking/clip/simple-case.svg fail image: the deprecated CSS clip property (rect()) on image is not implemented
+masking/clipPath/circle-shorthand-with-stroke-box.svg fail reference: the reference image has an opaque white background; composited over white, this render differs from it by at most 20 in any channel, and Chromium renders the transparent background of this render
+masking/clipPath/circle-shorthand-with-view-box.svg fail reference: the reference image has an opaque white background; composited over white, this render differs from it by at most 5 in any channel, and Chromium renders the transparent background of this render
+masking/clipPath/circle-shorthand.svg pass
+masking/clipPath/clip-path-on-child-with-transform.svg pass
+masking/clipPath/clip-path-on-child.svg pass
+masking/clipPath/clip-path-on-children.svg pass
+masking/clipPath/clip-path-on-self-2.svg pass
+masking/clipPath/clip-path-on-self.svg pass
+masking/clipPath/clip-path-with-transform-on-text.svg fail text: bounding box: glyph cells (advance by ascent and descent), as in Chromium; the reference uses a tighter box
+masking/clipPath/clip-path-with-transform.svg pass
+masking/clipPath/clip-rule-from-parent-node.svg pass
+masking/clipPath/clip-rule=evenodd.svg pass
+masking/clipPath/clipPathUnits=objectBoundingBox.svg pass
+masking/clipPath/clipping-with-complex-text-1.svg pass
+masking/clipPath/clipping-with-complex-text-2.svg pass
+masking/clipPath/clipping-with-complex-text-and-clip-rule.svg pass
+masking/clipPath/clipping-with-text.svg pass
+masking/clipPath/fill-has-no-effect.svg pass
+masking/clipPath/filter-has-no-effect.svg pass
+masking/clipPath/g-is-not-a-valid-child.svg pass
+masking/clipPath/image-is-not-a-valid-child.svg pass
+masking/clipPath/invalid-FuncIRI.svg pass
+masking/clipPath/invalid-clip-path-on-child.svg pass
+masking/clipPath/invalid-clip-path-on-self.svg pass
+masking/clipPath/invalid-transform-on-clipPath.svg pass
+masking/clipPath/invisible-child-1.svg pass
+masking/clipPath/invisible-child-2.svg pass
+masking/clipPath/line-is-not-a-valid-child.svg pass
+masking/clipPath/malformed-path-child.svg pass
+masking/clipPath/mask-has-no-effect.svg pass
+masking/clipPath/mixed-clip-rule.svg pass
+masking/clipPath/multiple-children.svg pass
+masking/clipPath/nested-clip-path.svg pass
+masking/clipPath/no-children.svg pass
+masking/clipPath/none.svg pass
+masking/clipPath/on-a-horizontal-line.svg pass
+masking/clipPath/on-the-root-svg-with-size.svg pass
+masking/clipPath/on-the-root-svg-without-size.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+masking/clipPath/opacity-has-no-effect.svg pass
+masking/clipPath/overlapped-shapes-with-evenodd.svg pass
+masking/clipPath/recursive-on-child.svg pass
+masking/clipPath/recursive-on-self.svg pass
+masking/clipPath/recursive.svg pass
+masking/clipPath/self-recursive.svg pass
+masking/clipPath/simple-case.svg pass
+masking/clipPath/stroke-has-no-effect.svg pass
+masking/clipPath/switch-is-not-a-valid-child.svg pass
+masking/clipPath/symbol-via-use-is-not-a-valid-child.svg pass
+masking/clipPath/transform-on-clipPath.svg pass
+masking/clipPath/with-invalid-child-via-use.svg pass
+masking/clipPath/with-marker-on-clip.svg pass
+masking/clipPath/with-use-child.svg pass
+masking/mask/color-interpolation=linearRGB.svg pass
+masking/mask/half-width-region-with-rotation.svg pass
+masking/mask/invalid-FuncIRI.svg pass
+masking/mask/invalid-child.svg pass
+masking/mask/invisible-child-1.svg pass
+masking/mask/invisible-child-2.svg pass
+masking/mask/mask-on-child.svg pass
+masking/mask/mask-on-self-with-mask-type=alpha.svg pass
+masking/mask/mask-on-self-with-mixed-mask-type.svg pass
+masking/mask/mask-on-self.svg pass
+masking/mask/mask-type-in-style.svg pass
+masking/mask/mask-type=alpha.svg pass
+masking/mask/mask-type=invalid.svg pass
+masking/mask/mask-type=luminance.svg pass
+masking/mask/maskContentUnits=objectBoundingBox.svg pass
+masking/mask/maskUnits=objectBoundingBox-with-percent.svg pass
+masking/mask/maskUnits=userSpaceOnUse-with-percent.svg pass
+masking/mask/maskUnits=userSpaceOnUse-with-rect.svg pass
+masking/mask/maskUnits=userSpaceOnUse-with-width-only.svg pass
+masking/mask/maskUnits=userSpaceOnUse-without-rect.svg pass
+masking/mask/nested-objectBoundingBox.svg pass
+masking/mask/no-children.svg pass
+masking/mask/none.svg pass
+masking/mask/on-a-horizontal-line.svg pass
+masking/mask/on-a-small-object.svg pass
+masking/mask/on-group-with-transform.svg pass
+masking/mask/recursive-on-child.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+masking/mask/recursive-on-self.svg pass
+masking/mask/recursive.svg pass
+masking/mask/self-recursive.svg pass
+masking/mask/simple-case.svg pass
+masking/mask/transform-has-no-effect.svg pass
+masking/mask/transform-on-shape.svg pass
+masking/mask/with-clip-path.svg pass
+masking/mask/with-grayscale-image.svg pass
+masking/mask/with-image.svg pass
+masking/mask/with-opacity-1.svg pass
+masking/mask/with-opacity-2.svg pass
+masking/mask/with-opacity-3.svg pass
+paint-servers/linearGradient/attributes-via-xlink-href-complex-order.svg pass
+paint-servers/linearGradient/attributes-via-xlink-href-from-radialGradient.svg pass
+paint-servers/linearGradient/attributes-via-xlink-href-from-rect.svg pass
+paint-servers/linearGradient/attributes-via-xlink-href-only-required.svg pass
+paint-servers/linearGradient/attributes-via-xlink-href.svg pass
+paint-servers/linearGradient/default-attributes.svg pass
+paint-servers/linearGradient/gradientTransform-and-transform.svg pass
+paint-servers/linearGradient/gradientTransform.svg pass
+paint-servers/linearGradient/gradientUnits=objectBoundingBox-with-percent.svg pass
+paint-servers/linearGradient/gradientUnits=userSpaceOnUse-with-percent.svg pass
+paint-servers/linearGradient/gradientUnits=userSpaceOnUse.svg pass
+paint-servers/linearGradient/hsla-color.svg pass
+paint-servers/linearGradient/invalid-child-1.svg pass
+paint-servers/linearGradient/invalid-child-2.svg pass
+paint-servers/linearGradient/invalid-child-3.svg pass
+paint-servers/linearGradient/invalid-gradientTransform.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+paint-servers/linearGradient/invalid-gradientUnits.svg pass
+paint-servers/linearGradient/invalid-spreadMethod.svg pass
+paint-servers/linearGradient/invalid-xlink-href.svg pass
+paint-servers/linearGradient/many-stops.svg pass
+paint-servers/linearGradient/no-stops.svg pass
+paint-servers/linearGradient/recursive-xlink-href-1.svg pass
+paint-servers/linearGradient/recursive-xlink-href-2.svg pass
+paint-servers/linearGradient/recursive-xlink-href-3.svg pass
+paint-servers/linearGradient/self-recursive-xlink-href.svg pass
+paint-servers/linearGradient/single-stop-with-opacity-used-by-fill-and-stroke.svg pass
+paint-servers/linearGradient/single-stop-with-opacity-used-by-fill.svg pass
+paint-servers/linearGradient/single-stop-with-opacity-used-by-stroke.svg pass
+paint-servers/linearGradient/single-stop.svg pass
+paint-servers/linearGradient/spreadMethod=pad.svg pass
+paint-servers/linearGradient/spreadMethod=reflect.svg pass
+paint-servers/linearGradient/spreadMethod=repeat.svg pass
+paint-servers/linearGradient/stops-via-xlink-href-complex-order-1.svg pass
+paint-servers/linearGradient/stops-via-xlink-href-complex-order-2.svg pass
+paint-servers/linearGradient/stops-via-xlink-href-from-radialGradient.svg pass
+paint-servers/linearGradient/stops-via-xlink-href-from-rect.svg pass
+paint-servers/linearGradient/stops-via-xlink-href.svg pass
+paint-servers/linearGradient/unresolved-xlink-href.svg pass
+paint-servers/pattern/attributes-via-xlink-href.svg pass
+paint-servers/pattern/child-with-invalid-FuncIRI.svg pass
+paint-servers/pattern/children-via-xlink-href.svg pass
+paint-servers/pattern/display=none-on-child.svg pass
+paint-servers/pattern/everything-via-xlink-href.svg pass
+paint-servers/pattern/invalid-patternTransform.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+paint-servers/pattern/invalid-patternUnits-and-patternContentUnits.svg pass
+paint-servers/pattern/missing-height.svg pass
+paint-servers/pattern/missing-width.svg pass
+paint-servers/pattern/nested-objectBoundingBox.svg pass
+paint-servers/pattern/no-children.svg pass
+paint-servers/pattern/out-of-order-referencing.svg fail pattern: a nested 3.75 x 7.5 px tile and tile edges at fractional device pixels resample differently from the reference
+paint-servers/pattern/overflow=visible.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+paint-servers/pattern/pattern-on-child.svg pass
+paint-servers/pattern/patternContentUnits-with-viewBox.svg pass
+paint-servers/pattern/patternContentUnits=objectBoundingBox.svg pass
+paint-servers/pattern/patternUnits=objectBoundingBox-with-percent.svg pass
+paint-servers/pattern/patternUnits=objectBoundingBox.svg pass
+paint-servers/pattern/patternUnits=userSpaceOnUse-with-percent.svg pass
+paint-servers/pattern/preserveAspectRatio.svg pass
+paint-servers/pattern/recursive-on-child.svg pass
+paint-servers/pattern/self-recursive-on-child.svg pass
+paint-servers/pattern/self-recursive.svg pass
+paint-servers/pattern/simple-case.svg pass
+paint-servers/pattern/text-child.svg pass
+paint-servers/pattern/tiny-pattern-upscaled.svg pass
+paint-servers/pattern/transform-and-patternTransform.svg pass
+paint-servers/pattern/viewBox-via-xlink-href.svg pass
+paint-servers/pattern/with-patternTransform.svg pass
+paint-servers/pattern/with-viewBox.svg pass
+paint-servers/pattern/with-x-and-y.svg pass
+paint-servers/radialGradient/attributes-via-xlink-href-complex-order.svg pass
+paint-servers/radialGradient/attributes-via-xlink-href-from-linearGradient.svg pass
+paint-servers/radialGradient/attributes-via-xlink-href-from-rect.svg pass
+paint-servers/radialGradient/attributes-via-xlink-href-only-required.svg pass
+paint-servers/radialGradient/attributes-via-xlink-href.svg pass
+paint-servers/radialGradient/default-attributes.svg pass
+paint-servers/radialGradient/focal-point-correction.svg pass
+paint-servers/radialGradient/fr=-1.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+paint-servers/radialGradient/fr=0.2.svg pass
+paint-servers/radialGradient/fr=0.5.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+paint-servers/radialGradient/fr=0.7.svg pass
+paint-servers/radialGradient/fx-resolving-1.svg pass
+paint-servers/radialGradient/fx-resolving-2.svg pass
+paint-servers/radialGradient/fx-resolving-3.svg pass
+paint-servers/radialGradient/fy-resolving-1.svg pass
+paint-servers/radialGradient/fy-resolving-2.svg pass
+paint-servers/radialGradient/fy-resolving-3.svg pass
+paint-servers/radialGradient/gradientTransform-and-transform.svg pass
+paint-servers/radialGradient/gradientTransform.svg pass
+paint-servers/radialGradient/gradientUnits=objectBoundingBox-with-percent.svg pass
+paint-servers/radialGradient/gradientUnits=userSpaceOnUse-with-percent.svg pass
+paint-servers/radialGradient/gradientUnits=userSpaceOnUse.svg pass
+paint-servers/radialGradient/hsla-color.svg pass
+paint-servers/radialGradient/invalid-gradientTransform.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+paint-servers/radialGradient/invalid-gradientUnits.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+paint-servers/radialGradient/invalid-spreadMethod.svg pass
+paint-servers/radialGradient/invalid-xlink-href.svg pass
+paint-servers/radialGradient/many-stops.svg pass
+paint-servers/radialGradient/negative-r.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+paint-servers/radialGradient/no-stops.svg pass
+paint-servers/radialGradient/recursive-xlink-href.svg pass
+paint-servers/radialGradient/self-recursive-xlink-href.svg pass
+paint-servers/radialGradient/single-stop.svg pass
+paint-servers/radialGradient/spreadMethod=pad.svg pass
+paint-servers/radialGradient/spreadMethod=reflect.svg pass
+paint-servers/radialGradient/spreadMethod=repeat.svg pass
+paint-servers/radialGradient/stops-via-xlink-href-complex-order.svg pass
+paint-servers/radialGradient/stops-via-xlink-href-from-linearGradient.svg pass
+paint-servers/radialGradient/stops-via-xlink-href-from-rect.svg pass
+paint-servers/radialGradient/stops-via-xlink-href.svg pass
+paint-servers/radialGradient/unresolved-xlink-href.svg pass
+paint-servers/radialGradient/xlink-href-not-to-gradient.svg pass
+paint-servers/radialGradient/zero-r-with-stop-opacity-1.svg pass
+paint-servers/radialGradient/zero-r-with-stop-opacity-2.svg pass
+paint-servers/radialGradient/zero-r.svg pass
+paint-servers/stop-color/simple-case.svg pass
+paint-servers/stop-opacity/50percent.svg pass
+paint-servers/stop-opacity/simple-case.svg pass
+paint-servers/stop/equal-stop-color.svg pass
+paint-servers/stop/hsla-color.svg pass
+paint-servers/stop/invalid-offset-1.svg pass
+paint-servers/stop/invalid-offset-2.svg pass
+paint-servers/stop/missing-offset-1.svg pass
+paint-servers/stop/missing-offset-2.svg pass
+paint-servers/stop/missing-offset-3.svg pass
+paint-servers/stop/missing-offset-4.svg pass
+paint-servers/stop/missing-offset-5.svg pass
+paint-servers/stop/missing-offset-6.svg pass
+paint-servers/stop/missing-offset-7.svg pass
+paint-servers/stop/no-stop-color.svg pass
+paint-servers/stop/offset-clamping-with-percent.svg pass
+paint-servers/stop/offset-clamping.svg pass
+paint-servers/stop/offset-with-percent.svg pass
+paint-servers/stop/stop-color-with-currentColor-1.svg pass
+paint-servers/stop/stop-color-with-currentColor-2.svg pass
+paint-servers/stop/stop-color-with-currentColor-3.svg pass
+paint-servers/stop/stop-color-with-currentColor-4.svg pass
+paint-servers/stop/stop-color-with-inherit-1.svg pass
+paint-servers/stop/stop-color-with-inherit-2.svg pass
+paint-servers/stop/stop-color-with-inherit-3.svg pass
+paint-servers/stop/stop-color-with-inherit-4.svg pass
+paint-servers/stop/stop-color-with-inherit-5.svg pass
+paint-servers/stop/stop-with-smaller-offset.svg pass
+paint-servers/stop/stops-with-equal-offset-1.svg pass
+paint-servers/stop/stops-with-equal-offset-2.svg pass
+paint-servers/stop/stops-with-equal-offset-3.svg pass
+paint-servers/stop/stops-with-equal-offset-4.svg pass
+paint-servers/stop/stops-with-equal-offset-5.svg pass
+paint-servers/stop/stops-with-equal-offset-6.svg pass
+paint-servers/stop/zero-offset-in-the-middle.svg pass
+painting/color/inherit.svg pass
+painting/color/recursive-nested-context-without-color.svg pass
+painting/color/recursive-nested-context.svg pass
+painting/color/simple-case.svg pass
+painting/context/in-marker.svg pass
+painting/context/in-nested-marker.svg pass
+painting/context/in-nested-use-and-marker.svg pass
+painting/context/in-nested-use.svg pass
+painting/context/in-use.svg pass
+painting/context/on-shape-with-zero-size-bbox.svg pass
+painting/context/with-gradient-and-gradient-transform.svg pass
+painting/context/with-gradient-in-use.svg pass
+painting/context/with-gradient-on-marker.svg pass
+painting/context/with-pattern-and-transform-in-use.svg pass
+painting/context/with-pattern-in-use.svg pass
+painting/context/with-pattern-objectBoundingBox-in-use.svg fail marker: context-fill pattern tiles match Chromium; the reference places the tiles from another bounding box (results.csv: Chrome fails)
+painting/context/with-pattern-on-marker.svg pass
+painting/context/with-text.svg pass
+painting/context/without-context-element.svg pass
+painting/display/bBox-impact.svg pass
+painting/display/none-on-clipPath.svg pass
+painting/display/none-on-defs.svg pass
+painting/display/none-on-linearGradient.svg pass
+painting/display/none-on-rect.svg pass
+painting/display/none-on-svg.svg pass
+painting/display/none-on-tref.svg pass
+painting/display/none-on-tspan-1.svg pass
+painting/display/none-on-tspan-2.svg pass
+painting/fill-opacity/50percent.svg pass
+painting/fill-opacity/half-opacity.svg pass
+painting/fill-opacity/nested.svg pass
+painting/fill-opacity/on-parent.svg pass
+painting/fill-opacity/on-text.svg pass
+painting/fill-opacity/with-linearGradient.svg pass
+painting/fill-opacity/with-opacity.svg pass
+painting/fill-opacity/with-pattern.svg pass
+painting/fill-rule/evenodd.svg pass
+painting/fill-rule/nonzero.svg pass
+painting/fill/#RGB-color.svg pass
+painting/fill/#RGBA.svg pass
+painting/fill/#RRGGBB-color.svg pass
+painting/fill/#RRGGBB-uppercase-color.svg pass
+painting/fill/#RRGGBBAA.svg pass
+painting/fill/currentColor-without-parent.svg pass
+painting/fill/currentColor.svg pass
+painting/fill/double-inherit.svg pass
+painting/fill/funcIRI-to-a-missing-element-with-a-fallback-color.svg pass
+painting/fill/funcIRI-to-a-missing-element-with-a-none-fallback.svg pass
+painting/fill/funcIRI-to-an-invalid-element-with-a-none-fallback.svg pass
+painting/fill/funcIRI-to-an-unsupported-element.svg pass
+painting/fill/funcIRI-with-a-fallback-color.svg pass
+painting/fill/hsl-120-100percent-25percent.svg pass
+painting/fill/hsl-120-200percent-25percent.svg pass
+painting/fill/hsl-360-100percent-25percent.svg pass
+painting/fill/hsl-999-100percent-25percent.svg pass
+painting/fill/hsl-with-alpha.svg pass
+painting/fill/hsla-with-percentage-s-and-l-values.svg pass
+painting/fill/icc-color.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+painting/fill/inherit-without-parent.svg pass
+painting/fill/inherit.svg pass
+painting/fill/invalid-#RRGGBB-1.svg pass
+painting/fill/invalid-#RRGGBB-2.svg pass
+painting/fill/invalid-#RRGGBB-3.svg pass
+painting/fill/invalid-FuncIRI-with-a-currentColor-fallback.svg fail specification: a gradient without stops paints none (SVG 1.1 and 2); the reference uses the fallback; Chromium fails the same way
+painting/fill/invalid-FuncIRI-with-a-fallback-color.svg fail specification: a gradient without stops paints none (SVG 1.1 and 2); the reference uses the fallback; Chromium fails the same way
+painting/fill/linear-gradient-on-shape.svg pass
+painting/fill/linear-gradient-on-text.svg pass
+painting/fill/missing-FuncIRI-with-a-currentColor-fallback.svg pass
+painting/fill/named-color-in-mixedcase.svg pass
+painting/fill/named-color-in-uppercase.svg pass
+painting/fill/named-color.svg pass
+painting/fill/none.svg pass
+painting/fill/not-trimmed-attribute-value.svg pass
+painting/fill/pattern-on-shape.svg pass
+painting/fill/pattern-on-text.svg pass
+painting/fill/radial-gradient-on-shape.svg pass
+painting/fill/radial-gradient-on-text.svg pass
+painting/fill/random-value.svg pass
+painting/fill/rgb-0-127-0-0.5.svg pass
+painting/fill/rgb-color-with-a-big-fraction-part.svg pass
+painting/fill/rgb-color-with-extra-spaces.svg pass
+painting/fill/rgb-color-with-float-percentage-values.svg pass
+painting/fill/rgb-color-with-floats.svg pass
+painting/fill/rgb-color-with-percentage-overflow.svg pass
+painting/fill/rgb-color-with-percentage-values.svg pass
+painting/fill/rgb-color.svg pass
+painting/fill/rgb-int-int-int.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+painting/fill/rgba-0-127-0--1.svg pass
+painting/fill/rgba-0-127-0-0.5.svg pass
+painting/fill/rgba-0-127-0-0.svg pass
+painting/fill/rgba-0-127-0-1.svg pass
+painting/fill/rgba-0-127-0-2.svg pass
+painting/fill/rgba-0-127-0-50percent.svg pass
+painting/fill/rgba-0-50percent-0-0.5.svg pass
+painting/fill/rgba-0percent-50percent-0percent-0.5.svg pass
+painting/fill/transparent.svg pass
+painting/fill/uppercase-rgb-color.svg pass
+painting/fill/valid-FuncIRI-with-a-fallback-ICC-color.svg fail icc-color: ICC colors in paint fallbacks are not supported; Chromium fails the same way
+painting/image-rendering/on-feImage.svg fail image: nearest-neighbour texel edges fall on pixel centers at this scale and round to the other side than in the reference, as for optimizeSpeed.svg; the feImage applies image-rendering
+painting/image-rendering/optimizeSpeed-on-SVG.svg fail image: an SVG image renders as vector content, so image-rendering does not pixelate it, as in Chromium; the reference rasterizes it first
+painting/image-rendering/optimizeSpeed.svg fail image: nearest-neighbour texel edges fall on pixel centers at this scale and round to the other side than in the reference, which shifts single rows and columns
+painting/isolation/as-property.svg pass
+painting/isolation/isolate.svg pass
+painting/marker/default-clip.svg pass
+painting/marker/empty.svg pass
+painting/marker/inheritance-1.svg pass
+painting/marker/inheritance-2.svg pass
+painting/marker/invalid-child.svg pass
+painting/marker/marker-on-circle.svg fail marker: SVG 2 markers on every basic shape; markers apply to path, line, polyline, and polygon only, as in Chromium (results.csv: Chrome fails)
+painting/marker/marker-on-line.svg pass
+painting/marker/marker-on-polygon.svg pass
+painting/marker/marker-on-polyline.svg pass
+painting/marker/marker-on-rect.svg fail marker: SVG 2 markers on every basic shape; markers apply to path, line, polyline, and polygon only, as in Chromium (results.csv: Chrome fails)
+painting/marker/marker-on-rounded-rect.svg fail marker: SVG 2 markers on every basic shape; markers apply to path, line, polyline, and polygon only, as in Chromium (results.csv: Chrome fails)
+painting/marker/marker-on-text.svg pass
+painting/marker/marker-with-a-negative-size.svg pass
+painting/marker/nested.svg pass
+painting/marker/no-stroke-on-target.svg pass
+painting/marker/on-ArcTo.svg pass
+painting/marker/only-marker-end.svg pass
+painting/marker/only-marker-mid.svg pass
+painting/marker/only-marker-start.svg pass
+painting/marker/orient=-45.svg pass
+painting/marker/orient=0.25turn.svg pass
+painting/marker/orient=1.5rad.svg pass
+painting/marker/orient=30.svg pass
+painting/marker/orient=40grad.svg pass
+painting/marker/orient=9999.svg pass
+painting/marker/orient=auto-on-M-C-C-1.svg pass
+painting/marker/orient=auto-on-M-C-C-2.svg pass
+painting/marker/orient=auto-on-M-C-C-3.svg pass
+painting/marker/orient=auto-on-M-C-C-4.svg pass
+painting/marker/orient=auto-on-M-C-C-5.svg pass
+painting/marker/orient=auto-on-M-C-C-6.svg pass
+painting/marker/orient=auto-on-M-C-C-7.svg pass
+painting/marker/orient=auto-on-M-C-C-8.svg pass
+painting/marker/orient=auto-on-M-C-L.svg pass
+painting/marker/orient=auto-on-M-C-M-L.svg pass
+painting/marker/orient=auto-on-M-L-C.svg pass
+painting/marker/orient=auto-on-M-L-L-Z-Z-Z.svg fail marker: the path parser drops empty subpaths, so repeated closepath commands add no marker vertices (results.csv: Chrome fails)
+painting/marker/orient=auto-on-M-L-L.svg pass
+painting/marker/orient=auto-on-M-L-M-C.svg pass
+painting/marker/orient=auto-on-M-L-Z.svg fail marker: the bisector of a 180 degree turn is ambiguous; this renderer and Chromium both differ from the reference (results.csv: Chrome fails)
+painting/marker/orient=auto-on-M-L.svg pass
+painting/marker/orient=auto-start-reverse.svg pass
+painting/marker/percent-values.svg pass
+painting/marker/recursive-1.svg pass
+painting/marker/recursive-2.svg pass
+painting/marker/recursive-3.svg pass
+painting/marker/recursive-4.svg pass
+painting/marker/recursive-5.svg fail marker: Chromium breaks a marker reference cycle once for the document; this renderer drops the closing reference per instance, so one nested marker more renders
+painting/marker/target-with-subpaths-1.svg pass
+painting/marker/target-with-subpaths-2.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+painting/marker/the-marker-property-in-CSS.svg pass
+painting/marker/the-marker-property.svg pass
+painting/marker/with-a-large-stroke.svg pass
+painting/marker/with-a-text-child.svg pass
+painting/marker/with-an-image-child.svg fail image: the file reference ../../../resources/... leaves ResourceBaseDirectory, which the runner sets to the test directory, so the security rule refuses it
+painting/marker/with-invalid-markerUnits.svg pass
+painting/marker/with-markerUnits=userSpaceOnUse.svg pass
+painting/marker/with-viewBox-1.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+painting/marker/with-viewBox-2.svg pass
+painting/marker/zero-length-path-1.svg pass
+painting/marker/zero-length-path-2.svg pass
+painting/marker/zero-sized-stroke.svg pass
+painting/marker/zero-sized.svg pass
+painting/mix-blend-mode/as-property.svg pass
+painting/mix-blend-mode/color-burn.svg pass
+painting/mix-blend-mode/color-dodge.svg pass
+painting/mix-blend-mode/color.svg pass
+painting/mix-blend-mode/darken.svg pass
+painting/mix-blend-mode/difference.svg pass
+painting/mix-blend-mode/exclusion.svg pass
+painting/mix-blend-mode/hard-light.svg pass
+painting/mix-blend-mode/hue.svg pass
+painting/mix-blend-mode/lighten.svg pass
+painting/mix-blend-mode/luminosity.svg pass
+painting/mix-blend-mode/multiply.svg pass
+painting/mix-blend-mode/normal.svg pass
+painting/mix-blend-mode/opacity-on-element.svg pass
+painting/mix-blend-mode/opacity-on-group.svg pass
+painting/mix-blend-mode/overlay.svg pass
+painting/mix-blend-mode/saturation.svg pass
+painting/mix-blend-mode/screen.svg pass
+painting/mix-blend-mode/soft-light.svg pass
+painting/mix-blend-mode/xor.svg pass
+painting/opacity/50percent.svg pass
+painting/opacity/bBox-impact.svg pass
+painting/opacity/clamp-value-1.svg pass
+painting/opacity/clamp-value-2.svg pass
+painting/opacity/group-opacity.svg pass
+painting/opacity/invalid-value-2.svg pass
+painting/opacity/mixed-group-opacity.svg pass
+painting/opacity/on-an-invalid-element.svg pass
+painting/opacity/on-the-root-svg.svg pass
+painting/overflow/auto-on-marker.svg pass
+painting/overflow/inherit-on-marker-without-parent.svg pass
+painting/overflow/inherit-on-marker.svg pass
+painting/overflow/scroll-on-marker.svg pass
+painting/overflow/visible-on-marker.svg pass
+painting/paint-order/duplicates.svg pass
+painting/paint-order/fill-markers-stroke.svg pass
+painting/paint-order/fill.svg pass
+painting/paint-order/invalid.svg pass
+painting/paint-order/markers-stroke.svg pass
+painting/paint-order/markers.svg pass
+painting/paint-order/normal.svg pass
+painting/paint-order/on-text.svg pass
+painting/paint-order/on-tspan.svg fail text: shaping: Chromium and this renderer shape each tspan apart; the reference shapes across the tspan boundary
+painting/paint-order/stroke-invalid.svg pass
+painting/paint-order/stroke-markers-fill.svg pass
+painting/paint-order/stroke-markers.svg pass
+painting/paint-order/stroke.svg pass
+painting/paint-order/trailing-data.svg pass
+painting/shape-rendering/auto-on-circle.svg pass
+painting/shape-rendering/crispEdges-on-circle.svg pass
+painting/shape-rendering/geometricPrecision-on-circle.svg pass
+painting/shape-rendering/inheritance.svg pass
+painting/shape-rendering/on-horizontal-line.svg pass
+painting/shape-rendering/optimizeSpeed-on-circle.svg pass
+painting/shape-rendering/optimizeSpeed-on-text.svg pass
+painting/shape-rendering/path-with-marker.svg pass
+painting/stroke-dasharray/0-n-with-butt-caps.svg pass
+painting/stroke-dasharray/0-n-with-round-caps.svg fail core stroker: the dash expansion drops zero-length dashes, so round caps draw no dots
+painting/stroke-dasharray/0-n-with-square-caps.svg fail core stroker: the dash expansion drops zero-length dashes, so square caps draw no dots
+painting/stroke-dasharray/comma-ws-separator.svg pass
+painting/stroke-dasharray/em-units.svg pass
+painting/stroke-dasharray/even-count.svg pass
+painting/stroke-dasharray/mm-units.svg pass
+painting/stroke-dasharray/multiple-subpaths.svg pass
+painting/stroke-dasharray/n-0.svg pass
+painting/stroke-dasharray/negative-sum.svg pass
+painting/stroke-dasharray/negative-values.svg pass
+painting/stroke-dasharray/none.svg pass
+painting/stroke-dasharray/odd-count.svg pass
+painting/stroke-dasharray/on-a-circle.svg pass
+painting/stroke-dasharray/percent-units.svg pass
+painting/stroke-dasharray/ws-separator.svg pass
+painting/stroke-dasharray/zero-sum.svg pass
+painting/stroke-dashoffset/default.svg pass
+painting/stroke-dashoffset/em-units.svg pass
+painting/stroke-dashoffset/mm-units.svg pass
+painting/stroke-dashoffset/negative-value.svg pass
+painting/stroke-dashoffset/percent-units.svg pass
+painting/stroke-dashoffset/px-units.svg pass
+painting/stroke-linecap/butt.svg pass
+painting/stroke-linecap/open-path-with-butt.svg pass
+painting/stroke-linecap/open-path-with-round.svg pass
+painting/stroke-linecap/open-path-with-square.svg pass
+painting/stroke-linecap/round.svg pass
+painting/stroke-linecap/square.svg pass
+painting/stroke-linecap/zero-length-path-with-butt.svg fail core stroker: a zero-length subpath with butt caps draws a square; SVG draws nothing
+painting/stroke-linecap/zero-length-path-with-round.svg pass
+painting/stroke-linecap/zero-length-path-with-square.svg pass
+painting/stroke-linejoin/arcs.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+painting/stroke-linejoin/bevel.svg pass
+painting/stroke-linejoin/miter-clip.svg fail known gap: miter-clip falls back to miter by design; Chromium renders the same
+painting/stroke-linejoin/miter.svg pass
+painting/stroke-linejoin/round.svg pass
+painting/stroke-miterlimit/default.svg pass
+painting/stroke-miterlimit/invalid-value.svg pass
+painting/stroke-miterlimit/valid-value.svg pass
+painting/stroke-miterlimit/value-with-mm.svg pass
+painting/stroke-miterlimit/value-with-percent.svg pass
+painting/stroke-opacity/50percent.svg pass
+painting/stroke-opacity/half-opacity.svg pass
+painting/stroke-opacity/nested.svg pass
+painting/stroke-opacity/on-parent.svg pass
+painting/stroke-opacity/on-text.svg pass
+painting/stroke-opacity/with-linearGradient.svg pass
+painting/stroke-opacity/with-opacity.svg pass
+painting/stroke-opacity/with-pattern.svg pass
+painting/stroke-width/bold.svg pass
+painting/stroke-width/default.svg pass
+painting/stroke-width/negative.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+painting/stroke-width/percentage.svg pass
+painting/stroke-width/zero.svg pass
+painting/stroke/control-points-clamping-1.svg fail core stroker: the join at a curve end with a near-coincident control point follows the last flattened segment (46 mismatched pixels)
+painting/stroke/control-points-clamping-2.svg pass
+painting/stroke/currentColor-without-a-parent.svg pass
+painting/stroke/funcIRI-to-unsupported-element.svg pass
+painting/stroke/gradient-with-objectBoundingBox-and-fallback-on-lines.svg pass
+painting/stroke/gradient-with-objectBoundingBox-on-path-without-a-bbox-1.svg pass
+painting/stroke/gradient-with-objectBoundingBox-on-path-without-a-bbox-2.svg pass
+painting/stroke/gradient-with-objectBoundingBox-on-shape-without-a-bbox.svg pass
+painting/stroke/line-as-curve-1.svg pass
+painting/stroke/line-as-curve-2.svg fail core stroker: the cap of a curve with near-coincident control points follows the first flattened segment (52 mismatched pixels)
+painting/stroke/linear-gradient-on-text.svg pass
+painting/stroke/linear-gradient.svg pass
+painting/stroke/named-color.svg pass
+painting/stroke/none.svg pass
+painting/stroke/pattern-on-text.svg pass
+painting/stroke/pattern-with-objectBoundingBox-fallback-on-zero-bbox-shape.svg pass
+painting/stroke/pattern-with-objectBoundingBox-on-zero-bbox-shape.svg pass
+painting/stroke/pattern.svg pass
+painting/stroke/radial-gradient-on-text.svg fail text: bounding box: glyph cells (advance by ascent and descent), as in Chromium; the reference uses a tighter box
+painting/stroke/radial-gradient.svg pass
+painting/visibility/bbox-impact-1.svg pass
+painting/visibility/bbox-impact-2.svg pass
+painting/visibility/bbox-impact-3.svg fail text: bounding box: glyph cells (advance by ascent and descent), as in Chromium; the reference uses a tighter box
+painting/visibility/collapse-on-tspan.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 266 mismatched pixels, 0 off the crosshair
+painting/visibility/hidden-on-group.svg pass
+painting/visibility/hidden-on-shape.svg pass
+painting/visibility/hidden-on-tspan.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 266 mismatched pixels, 0 off the crosshair
+shapes/circle/missing-cx-and-cy-attributes.svg pass
+shapes/circle/missing-cx-attribute.svg pass
+shapes/circle/missing-cy-attribute.svg pass
+shapes/circle/missing-r-attribute.svg fail reference: the reference circle differs from Chromium by the same pixels as from this render
+shapes/circle/negative-r-attribute.svg fail reference: the reference circle differs from Chromium by the same pixels as from this render
+shapes/circle/simple-case.svg fail reference: the reference circle differs from Chromium by more pixels than from this render
+shapes/ellipse/missing-cx-and-cy-attributes.svg pass
+shapes/ellipse/missing-cx-attribute.svg pass
+shapes/ellipse/missing-cy-attribute.svg pass
+shapes/ellipse/missing-rx-and-ry-attributes.svg pass
+shapes/ellipse/missing-rx-attribute.svg pass
+shapes/ellipse/missing-ry-attribute.svg pass
+shapes/ellipse/negative-rx-and-ry-attributes.svg pass
+shapes/ellipse/negative-rx-attribute.svg pass
+shapes/ellipse/negative-ry-attribute.svg pass
+shapes/ellipse/percent-values-missing-ry.svg pass
+shapes/ellipse/percent-values.svg pass
+shapes/ellipse/simple-case.svg fail reference: the reference ellipse differs from Chromium by more pixels than from this render
+shapes/line/no-coordinates.svg pass
+shapes/line/no-x1-and-y1-coordinates.svg pass
+shapes/line/no-x1-coordinate.svg pass
+shapes/line/no-x2-and-y2-coordinates.svg pass
+shapes/line/no-x2-coordinate.svg pass
+shapes/line/no-y1-coordinate.svg pass
+shapes/line/no-y2-coordinate.svg pass
+shapes/line/percent-units.svg pass
+shapes/line/simple-case.svg pass
+shapes/line/with-transform.svg pass
+shapes/path/A.svg pass
+shapes/path/M-A-s.svg pass
+shapes/path/M-A-t.svg pass
+shapes/path/M-A-trimmed.svg pass
+shapes/path/M-A.svg pass
+shapes/path/M-C-S.svg pass
+shapes/path/M-C.svg pass
+shapes/path/M-H-H-implicit.svg pass
+shapes/path/M-H-H.svg pass
+shapes/path/M-H.svg pass
+shapes/path/M-L-L-Z-rel.svg pass
+shapes/path/M-L-L-Z.svg pass
+shapes/path/M-L-L-implicit.svg pass
+shapes/path/M-L-M-L.svg pass
+shapes/path/M-L-M-Z.svg pass
+shapes/path/M-L-M.svg pass
+shapes/path/M-L-Z-A.svg pass
+shapes/path/M-L-Z-L-L.svg pass
+shapes/path/M-L.svg pass
+shapes/path/M-M-implicit-M-implicit.svg pass
+shapes/path/M-M-rel.svg pass
+shapes/path/M-M.svg pass
+shapes/path/M-Q-T-rel.svg pass
+shapes/path/M-Q-T.svg pass
+shapes/path/M-Q-rel-T-rel.svg pass
+shapes/path/M-Q.svg pass
+shapes/path/M-S-S.svg pass
+shapes/path/M-S.svg pass
+shapes/path/M-T-Q-rel.svg pass
+shapes/path/M-T-Q.svg pass
+shapes/path/M-T-S-rel.svg pass
+shapes/path/M-T-S.svg pass
+shapes/path/M-T-T-rel.svg pass
+shapes/path/M-T-T.svg pass
+shapes/path/M-T.svg pass
+shapes/path/M-V-V-implicit.svg pass
+shapes/path/M-V-V.svg pass
+shapes/path/M-V.svg pass
+shapes/path/M-Z.svg pass
+shapes/path/M-rel-M-rel-implicit-M-rel-implicit.svg pass
+shapes/path/M-rel-M.svg pass
+shapes/path/M.svg pass
+shapes/path/empty.svg pass
+shapes/path/extra-spaces.svg pass
+shapes/path/invalid-data-in-L.svg pass
+shapes/path/invalid-transform.svg pass
+shapes/path/missing-coordinate-in-L.svg pass
+shapes/path/multi-line-data.svg pass
+shapes/path/negative-large-arc-flag-value.svg pass
+shapes/path/negative-sweep-flag-value.svg pass
+shapes/path/no-commawsp-after-sweep-flag.svg pass
+shapes/path/no-commawsp-before-arc-flags.svg pass
+shapes/path/no-commawsp-between-and-after-arc-flags.svg pass
+shapes/path/no-commawsp-between-arc-flags.svg pass
+shapes/path/numeric-character-references.svg pass
+shapes/path/out-of-range-large-arc-flag-value.svg pass
+shapes/path/out-of-range-sweep-flag-value.svg pass
+shapes/polygon/ignore-odd-points.svg pass
+shapes/polygon/missing-points-attribute.svg pass
+shapes/polygon/not-enough-points.svg pass
+shapes/polygon/simple-case.svg fail reference: the reference stroke differs from Chromium by about the same pixels as from this render
+shapes/polygon/stop-processing-on-invalid-data.svg pass
+shapes/polyline/ignore-odd-points.svg pass
+shapes/polyline/missing-points-attribute.svg pass
+shapes/polyline/not-enough-points.svg pass
+shapes/polyline/simple-case.svg pass
+shapes/polyline/stop-processing-on-invalid-data.svg pass
+shapes/rect/cap-values.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+shapes/rect/ch-values.svg pass
+shapes/rect/em-values.svg pass
+shapes/rect/ex-values.svg pass
+shapes/rect/ic-values.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+shapes/rect/invalid-coordinates.svg pass
+shapes/rect/invalid-length.svg pass
+shapes/rect/lh-values.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+shapes/rect/missing-height-attribute-processing.svg pass
+shapes/rect/missing-width-attribute-processing.svg pass
+shapes/rect/mm-values.svg pass
+shapes/rect/negative-height-attribute-processing.svg pass
+shapes/rect/negative-rx-and-ry-attributes-resolving.svg pass
+shapes/rect/negative-rx-attribute-resolving.svg pass
+shapes/rect/negative-ry-attribute-resolving.svg pass
+shapes/rect/negative-width-attribute-processing.svg pass
+shapes/rect/percentage-values-1.svg pass
+shapes/rect/percentage-values-2.svg pass
+shapes/rect/q-values.svg pass
+shapes/rect/rem-values.svg pass
+shapes/rect/rlh-values.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+shapes/rect/rounded-rect.svg pass
+shapes/rect/rx-and-ry-attributes-clamping-order.svg pass
+shapes/rect/rx-attribute-clamping.svg pass
+shapes/rect/rx-attribute-resolving.svg pass
+shapes/rect/ry-attribute-clamping.svg pass
+shapes/rect/ry-attribute-resolving.svg pass
+shapes/rect/simple-case.svg pass
+shapes/rect/vi-and-vb-values.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+shapes/rect/vmin-and-vmax-values.svg fail units: vmin and vmax refer to the intrinsic size of the document (200 here); the reference resolves them against its 500 px output size
+shapes/rect/vw-and-vh-values.svg fail units: vw and vh refer to the intrinsic size of the document (200 here); the reference resolves them against its 500 px output size
+shapes/rect/with-child.svg pass
+shapes/rect/x-attribute-resolving.svg pass
+shapes/rect/y-attribute-resolving.svg pass
+shapes/rect/zero-height-attribute-processing.svg pass
+shapes/rect/zero-rx-attribute-resolving.svg pass
+shapes/rect/zero-ry-attribute-resolving.svg pass
+shapes/rect/zero-width-attribute-processing.svg pass
+structure/a/inside-text.svg pass
+structure/a/inside-tspan.svg pass
+structure/a/on-shape.svg pass
+structure/a/on-text.svg pass
+structure/a/on-tspan.svg pass
+structure/defs/ignore-shapes-inside-defs.svg pass
+structure/defs/multiple-defs.svg pass
+structure/defs/nested-defs.svg pass
+structure/defs/out-of-order.svg pass
+structure/defs/simple-case.svg pass
+structure/defs/style-inheritance-on-text.svg pass
+structure/defs/style-inheritance.svg pass
+structure/g/deeply-nested-groups.svg pass
+structure/g/recursive-inheritance.svg pass
+structure/image/embedded-16bit-png.svg pass
+structure/image/embedded-gif.svg pass
+structure/image/embedded-jpeg-as-image-jpeg.svg pass
+structure/image/embedded-jpeg-as-image-jpg.svg pass
+structure/image/embedded-jpeg-without-mime.svg pass
+structure/image/embedded-png.svg pass
+structure/image/embedded-svg-with-text.svg fail reference: the reference image draws no text in the embedded image; the user decided that such text draws, as in Chromium (this render differs from the Chromium render by 0.25%); results.csv records chrome, firefox, and safari as passed and resvg and librsvg as failed
+structure/image/embedded-svg-without-mime.svg pass
+structure/image/embedded-svg.svg pass
+structure/image/embedded-svgz.svg pass
+structure/image/external-gif.svg fail image: the file reference ../../../resources/... leaves ResourceBaseDirectory, which the runner sets to the test directory, so the security rule refuses it
+structure/image/external-jpeg.svg fail image: the file reference ../../../resources/... leaves ResourceBaseDirectory, which the runner sets to the test directory, so the security rule refuses it
+structure/image/external-png.svg fail image: the file reference ../../../resources/... leaves ResourceBaseDirectory, which the runner sets to the test directory, so the security rule refuses it
+structure/image/external-svg-with-transform.svg pass
+structure/image/external-svg.svg fail image: the file reference ../../../resources/... leaves ResourceBaseDirectory, which the runner sets to the test directory, so the security rule refuses it
+structure/image/external-svgz.svg fail image: the file reference ../../../resources/... leaves ResourceBaseDirectory, which the runner sets to the test directory, so the security rule refuses it
+structure/image/float-size.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+structure/image/image-with-float-size-scaling.svg pass
+structure/image/no-height-non-square.svg pass
+structure/image/no-height-on-svg.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+structure/image/no-height.svg fail image: the file reference ../../../resources/... leaves ResourceBaseDirectory, which the runner sets to the test directory, so the security rule refuses it
+structure/image/no-width-and-height-on-svg.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+structure/image/no-width-and-height.svg fail image: the file reference ../../../resources/... leaves ResourceBaseDirectory, which the runner sets to the test directory, so the security rule refuses it
+structure/image/no-width-on-svg.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+structure/image/no-width.svg fail image: the file reference ../../../resources/... leaves ResourceBaseDirectory, which the runner sets to the test directory, so the security rule refuses it
+structure/image/preserveAspectRatio=none-on-svg.svg pass
+structure/image/preserveAspectRatio=none.svg pass
+structure/image/preserveAspectRatio=xMaxYMax-meet-on-svg.svg pass
+structure/image/preserveAspectRatio=xMaxYMax-meet.svg pass
+structure/image/preserveAspectRatio=xMaxYMax-slice-on-svg.svg pass
+structure/image/preserveAspectRatio=xMaxYMax-slice.svg pass
+structure/image/preserveAspectRatio=xMidYMid-meet-on-svg.svg pass
+structure/image/preserveAspectRatio=xMidYMid-meet.svg pass
+structure/image/preserveAspectRatio=xMidYMid-slice-on-svg.svg pass
+structure/image/preserveAspectRatio=xMidYMid-slice.svg pass
+structure/image/preserveAspectRatio=xMinYMin-meet-on-svg.svg pass
+structure/image/preserveAspectRatio=xMinYMin-meet.svg pass
+structure/image/preserveAspectRatio=xMinYMin-slice-on-svg.svg pass
+structure/image/preserveAspectRatio=xMinYMin-slice.svg pass
+structure/image/raster-image-and-size-with-odd-numbers.svg fail image: the file reference ../../../resources/... leaves ResourceBaseDirectory, which the runner sets to the test directory, so the security rule refuses it
+structure/image/recursive-1.svg pass
+structure/image/recursive-2.svg pass
+structure/image/url-to-png.svg fail image: network references never load, by design
+structure/image/url-to-svg.svg fail image: network references never load, by design
+structure/image/width-and-height-set-to-auto.svg fail image: the file reference ../../../resources/... leaves ResourceBaseDirectory, which the runner sets to the test directory, so the security rule refuses it
+structure/image/with-transform.svg pass
+structure/image/with-zero-width-and-height.svg pass
+structure/image/zero-height.svg pass
+structure/image/zero-width.svg pass
+structure/style-attribute/comments.svg pass
+structure/style-attribute/non-presentational-attribute.svg fail specification: SVG 2 makes height a geometry property that CSS can set, so the red rect draws; the reference follows SVG 1.1, where the declaration is ignored; results.csv records Chrome, Firefox, Safari, and librsvg as failing it
+structure/style-attribute/simple-case.svg pass
+structure/style-attribute/transform.svg pass
+structure/style/attribute-selector.svg pass
+structure/style/class-selector.svg pass
+structure/style/combined-selectors.svg pass
+structure/style/external-CSS.svg fail external resources: not loaded by design; the Chromium oracle does not load them either
+structure/style/iD-selector.svg pass
+structure/style/important.svg pass
+structure/style/invalid-type.svg pass
+structure/style/non-presentational-attribute.svg fail specification: SVG 2 makes height a geometry property that CSS can set, so the red rect draws; the reference follows SVG 1.1, where the declaration is ignored; results.csv records Chrome, Firefox, Safari, and librsvg as failing it
+structure/style/resolve-order.svg pass
+structure/style/rule-specificity.svg pass
+structure/style/style-after-usage.svg pass
+structure/style/style-inside-CDATA.svg pass
+structure/style/transform.svg pass
+structure/style/type-selector.svg pass
+structure/style/universal-selector.svg pass
+structure/style/unresolved-class-selector.svg pass
+structure/svg/attribute-value-via-ENTITY-reference.svg pass
+structure/svg/deeply-nested-svg.svg pass
+structure/svg/elements-via-ENTITY-reference-1.svg pass
+structure/svg/elements-via-ENTITY-reference-2.svg pass
+structure/svg/elements-via-ENTITY-reference-3.svg pass
+structure/svg/explicit-svg-namespace.svg pass
+structure/svg/funcIRI-parsing.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+structure/svg/funcIRI-with-invalid-characters.svg fail undefined behavior: the reference image shows UB, but results.csv does not mark the test (chrome = 1)
+structure/svg/funcIRI-with-quotes.svg pass
+structure/svg/invalid-id-attribute-1.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+structure/svg/invalid-id-attribute-2.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+structure/svg/mixed-namespaces.svg pass
+structure/svg/negative-size.svg fail sizing: the test checks the intrinsic size; this runner draws every document into the reference rectangle, and the Chromium oracle differs the same way
+structure/svg/nested-svg-one-with-rect-and-one-with-viewBox.svg pass
+structure/svg/nested-svg-with-overflow-auto.svg pass
+structure/svg/nested-svg-with-overflow-visible.svg pass
+structure/svg/nested-svg-with-rect-and-percent-values.svg pass
+structure/svg/nested-svg-with-rect-and-viewBox-1.svg pass
+structure/svg/nested-svg-with-rect-and-viewBox-2.svg pass
+structure/svg/nested-svg-with-rect-and-viewBox-3.svg pass
+structure/svg/nested-svg-with-rect-and-viewBox-and-percent-values.svg pass
+structure/svg/nested-svg-with-rect.svg pass
+structure/svg/nested-svg-with-relative-width-and-height.svg pass
+structure/svg/nested-svg-with-viewBox-and-percent-values.svg pass
+structure/svg/nested-svg-with-viewBox.svg pass
+structure/svg/nested-svg.svg pass
+structure/svg/no-children.svg pass
+structure/svg/no-size.svg fail sizing: the test checks the intrinsic size; this runner draws every document into the reference rectangle, and the Chromium oracle differs the same way
+structure/svg/not-UTF-8-encoding.svg fail text: fonts: the Windows-1251 document loads and its Cyrillic text renders in Noto Sans; the reference draws it with another font
+structure/svg/preserveAspectRatio-with-viewBox-not-at-zero-pos.svg pass
+structure/svg/preserveAspectRatio=none.svg pass
+structure/svg/preserveAspectRatio=xMaxYMax-slice.svg pass
+structure/svg/preserveAspectRatio=xMaxYMax.svg pass
+structure/svg/preserveAspectRatio=xMidYMid-slice.svg pass
+structure/svg/preserveAspectRatio=xMidYMid.svg pass
+structure/svg/preserveAspectRatio=xMinYMin-slice.svg pass
+structure/svg/preserveAspectRatio=xMinYMin.svg pass
+structure/svg/proportional-viewBox.svg pass
+structure/svg/rect-inside-a-non-SVG-element.svg pass
+structure/svg/viewBox-not-at-zero-pos.svg pass
+structure/svg/xmlns-validation.svg pass
+structure/svg/zero-size.svg pass
+structure/switch/comment-as-first-child.svg pass
+structure/switch/display-none-on-child.svg pass
+structure/switch/non-SVG-child.svg pass
+structure/switch/requiredFeatures.svg pass
+structure/switch/simple-case.svg pass
+structure/switch/single-child.svg pass
+structure/switch/systemLanguage.svg pass
+structure/switch/systemLanguage=en-GB.svg pass
+structure/switch/systemLanguage=en-US.svg pass
+structure/switch/systemLanguage=en.svg pass
+structure/switch/systemLanguage=ru-Ru.svg pass
+structure/switch/systemLanguage=ru-en.svg pass
+structure/switch/with-attributes.svg pass
+structure/symbol/content-outside-the-viewbox.svg pass
+structure/symbol/indirect-symbol-reference.svg pass
+structure/symbol/opacity-on-symbol-with-viewBox.svg pass
+structure/symbol/opacity-on-symbol.svg pass
+structure/symbol/opacity-on-use-and-symbol.svg pass
+structure/symbol/opacity-on-use.svg pass
+structure/symbol/simple-case.svg pass
+structure/symbol/unused-symbol.svg pass
+structure/symbol/with-custom-use-size.svg pass
+structure/symbol/with-overflow-visible.svg pass
+structure/symbol/with-transform-on-use-no-size.svg pass
+structure/symbol/with-transform-on-use.svg pass
+structure/symbol/with-transform.svg fail SVG 2: the transform on symbol applies, as in Chromium; the suite expects SVG 1.1, which ignores it
+structure/symbol/with-viewBox-and-custom-use-rect.svg pass
+structure/symbol/with-viewBox-and-custom-use-size.svg pass
+structure/symbol/with-viewBox.svg pass
+structure/systemLanguage/en-GB.svg pass
+structure/systemLanguage/en-US.svg pass
+structure/systemLanguage/en.svg pass
+structure/systemLanguage/on-clipPath.svg pass
+structure/systemLanguage/on-defs.svg pass
+structure/systemLanguage/on-linearGradient.svg pass
+structure/systemLanguage/on-svg.svg pass
+structure/systemLanguage/on-tspan.svg pass
+structure/systemLanguage/ru-Ru.svg pass
+structure/systemLanguage/ru-en.svg pass
+structure/transform-origin/bottom.svg pass
+structure/transform-origin/center.svg pass
+structure/transform-origin/keyword-length.svg pass
+structure/transform-origin/left.svg pass
+structure/transform-origin/length-percent.svg pass
+structure/transform-origin/length-px.svg pass
+structure/transform-origin/no-transform.svg pass
+structure/transform-origin/on-clippath-objectBoundingBox.svg pass
+structure/transform-origin/on-clippath.svg pass
+structure/transform-origin/on-gradient-object-bounding-box.svg pass
+structure/transform-origin/on-gradient-user-space-on-use.svg pass
+structure/transform-origin/on-group.svg pass
+structure/transform-origin/on-image.svg pass
+structure/transform-origin/on-pattern-object-bounding-box.svg pass
+structure/transform-origin/on-pattern-user-space-on-use.svg pass
+structure/transform-origin/on-shape.svg pass
+structure/transform-origin/on-text-path.svg pass
+structure/transform-origin/on-text.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 663 mismatched pixels, 0 off the crosshair
+structure/transform-origin/right-bottom.svg pass
+structure/transform-origin/right.svg pass
+structure/transform-origin/top-left.svg pass
+structure/transform-origin/top.svg pass
+structure/transform-origin/transform-on-parent.svg pass
+structure/transform/default.svg pass
+structure/transform/direct-transform.svg pass
+structure/transform/empty.svg pass
+structure/transform/extra-spaces.svg pass
+structure/transform/matrix-no-commas.svg pass
+structure/transform/matrix.svg pass
+structure/transform/nested-transforms-1.svg pass
+structure/transform/nested-transforms-2.svg pass
+structure/transform/numeric-character-references.svg pass
+structure/transform/rotate-at-position.svg pass
+structure/transform/rotate.svg pass
+structure/transform/scale-without-Y.svg pass
+structure/transform/scale.svg pass
+structure/transform/skewX.svg pass
+structure/transform/skewY.svg pass
+structure/transform/transform-list.svg pass
+structure/transform/translate-without-Y.svg pass
+structure/transform/translate.svg pass
+structure/transform/zeroed-matrix.svg pass
+structure/use/cSS-rules.svg pass
+structure/use/complex-style-resolving-order.svg pass
+structure/use/display-inheritance.svg pass
+structure/use/duplicated-IDs.svg pass
+structure/use/fill-opacity-inheritance.svg pass
+structure/use/from-defs.svg pass
+structure/use/href-without-the-xlink-namespace.svg pass
+structure/use/indirect-recursive-1.svg pass
+structure/use/indirect-recursive-2.svg pass
+structure/use/indirect-recursive-3.svg pass
+structure/use/indirect.svg pass
+structure/use/nested-recursive-1.svg pass
+structure/use/nested-recursive-2.svg pass
+structure/use/nested-xlink-to-svg-element-with-rect-and-size.svg pass
+structure/use/non-linear-order.svg pass
+structure/use/opacity-inheritance.svg pass
+structure/use/position-inheritance.svg pass
+structure/use/recursive.svg pass
+structure/use/self-recursive.svg pass
+structure/use/simple-case.svg pass
+structure/use/stroke-opacity-inheritance.svg pass
+structure/use/style-inheritance-1.svg pass
+structure/use/style-inheritance-2.svg pass
+structure/use/style-inheritance-3.svg pass
+structure/use/transform-attribute-1.svg pass
+structure/use/transform-attribute-2.svg pass
+structure/use/transform-inheritance.svg pass
+structure/use/with-currentColor.svg pass
+structure/use/with-size.svg pass
+structure/use/xlink-to-a-child-of-a-non-SVG-element.svg pass
+structure/use/xlink-to-a-child-of-an-invalid-element.svg pass
+structure/use/xlink-to-an-external-file.svg fail external resources: not loaded by design; Chromium fails the same way
+structure/use/xlink-to-an-invalid-element-1.svg pass
+structure/use/xlink-to-an-invalid-element-2.svg pass
+structure/use/xlink-to-an-invalid-element-3.svg pass
+structure/use/xlink-to-svg-element-with-rect-only-width.svg pass
+structure/use/xlink-to-svg-element-with-rect.svg pass
+structure/use/xlink-to-svg-element-with-viewBox.svg pass
+structure/use/xlink-to-svg-element-with-width-height-on-use.svg pass
+structure/use/xlink-to-svg-element-with-x-y-on-use.svg pass
+structure/use/xlink-to-svg-element.svg pass
+text/alignment-baseline/after-edge.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+text/alignment-baseline/alphabetic.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 319 mismatched pixels, 0 off the crosshair
+text/alignment-baseline/auto.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 319 mismatched pixels, 0 off the crosshair
+text/alignment-baseline/baseline.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+text/alignment-baseline/before-edge.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 397 mismatched pixels, 1 off the crosshair
+text/alignment-baseline/central.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 330 mismatched pixels, 0 off the crosshair
+text/alignment-baseline/hanging-and-baseline-shift-eq-20-on-tspan.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 278 mismatched pixels, 6 off the crosshair
+text/alignment-baseline/hanging-on-tspan.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 278 mismatched pixels, 6 off the crosshair
+text/alignment-baseline/hanging-on-vertical.svg fail text: vertical: alignment-baseline moves vertical text across the line, as in Chromium (723 mismatched pixels against Chromium, 327 off the crosshair, from hinting); the reference sets the glyphs further apart along the line; 5178 mismatched pixels, 4773 off the crosshair
+text/alignment-baseline/hanging-with-underline.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 284 mismatched pixels, 12 off the crosshair
+text/alignment-baseline/hanging.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 396 mismatched pixels, 0 off the crosshair
+text/alignment-baseline/ideographic.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+text/alignment-baseline/inherit.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 396 mismatched pixels, 0 off the crosshair
+text/alignment-baseline/mathematical.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 351 mismatched pixels, 4 off the crosshair
+text/alignment-baseline/middle-on-textPath.svg pass
+text/alignment-baseline/middle.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 321 mismatched pixels, 1 off the crosshair
+text/alignment-baseline/text-after-edge.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+text/alignment-baseline/text-before-edge.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 397 mismatched pixels, 1 off the crosshair
+text/alignment-baseline/two-textPath-with-middle-on-first.svg pass
+text/baseline-shift/-10.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 220 mismatched pixels, 0 off the crosshair
+text/baseline-shift/-50percent.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 203 mismatched pixels, 0 off the crosshair
+text/baseline-shift/0.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 218 mismatched pixels, 0 off the crosshair
+text/baseline-shift/10.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 274 mismatched pixels, 0 off the crosshair
+text/baseline-shift/2mm.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 274 mismatched pixels, 0 off the crosshair
+text/baseline-shift/50percent.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 274 mismatched pixels, 0 off the crosshair
+text/baseline-shift/baseline.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 218 mismatched pixels, 0 off the crosshair
+text/baseline-shift/deeply-nested-super.svg fail text: Chromium: baseline-shift sub and super move by half the font height (ascent plus descent) of the span, as in Chromium; the reference uses the subscript and superscript offsets of the font; 6074 mismatched pixels, 5696 off the crosshair
+text/baseline-shift/inheritance-1.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 276 mismatched pixels, 0 off the crosshair
+text/baseline-shift/inheritance-2.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 310 mismatched pixels, 34 off the crosshair
+text/baseline-shift/inheritance-3.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 310 mismatched pixels, 34 off the crosshair
+text/baseline-shift/inheritance-4.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 310 mismatched pixels, 34 off the crosshair
+text/baseline-shift/inheritance-5.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 310 mismatched pixels, 34 off the crosshair
+text/baseline-shift/invalid-value.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 218 mismatched pixels, 0 off the crosshair
+text/baseline-shift/mixed-nested.svg fail text: Chromium: baseline-shift sub and super move by half the font height (ascent plus descent) of the span, as in Chromium; the reference uses the subscript and superscript offsets of the font; 9374 mismatched pixels, 8907 off the crosshair
+text/baseline-shift/nested-length.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 335 mismatched pixels, 0 off the crosshair
+text/baseline-shift/nested-super.svg fail text: Chromium: baseline-shift sub and super move by half the font height (ascent plus descent) of the span, as in Chromium; the reference uses the subscript and superscript offsets of the font; 7234 mismatched pixels, 6831 off the crosshair
+text/baseline-shift/nested-with-baseline-1.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 812 mismatched pixels, 34 off the crosshair
+text/baseline-shift/nested-with-baseline-2.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 812 mismatched pixels, 34 off the crosshair
+text/baseline-shift/sub.svg fail text: Chromium: baseline-shift sub and super move by half the font height (ascent plus descent) of the span, as in Chromium; the reference uses the subscript and superscript offsets of the font; 3835 mismatched pixels, 3447 off the crosshair
+text/baseline-shift/super.svg fail text: Chromium: baseline-shift sub and super move by half the font height (ascent plus descent) of the span, as in Chromium; the reference uses the subscript and superscript offsets of the font; 3235 mismatched pixels, 2899 off the crosshair
+text/baseline-shift/with-rotate.svg fail text: Chromium: baseline-shift sub and super move by half the font height (ascent plus descent) of the span, as in Chromium; the reference uses the subscript and superscript offsets of the font; 3548 mismatched pixels, 3215 off the crosshair
+text/direction/rtl-with-vertical-writing-mode.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+text/direction/rtl.svg fail text: fonts: the reference draws the Arabic with Noto Sans Arabic, which the suite does not ship; the render matches Chromium with the suite fonts (298 mismatched pixels, 10 off the crosshair)
+text/dominant-baseline/alignment-baseline-and-baseline-shift-on-tspans.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 319 mismatched pixels, 1 off the crosshair
+text/dominant-baseline/alignment-baseline=baseline-on-tspan.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 273 mismatched pixels, 0 off the crosshair
+text/dominant-baseline/alphabetic.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 319 mismatched pixels, 0 off the crosshair
+text/dominant-baseline/auto.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 319 mismatched pixels, 0 off the crosshair
+text/dominant-baseline/central.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 330 mismatched pixels, 0 off the crosshair
+text/dominant-baseline/complex.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 320 mismatched pixels, 1 off the crosshair
+text/dominant-baseline/different-alignment-baseline-on-tspan.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 343 mismatched pixels, 2 off the crosshair
+text/dominant-baseline/dummy-tspan.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 273 mismatched pixels, 0 off the crosshair
+text/dominant-baseline/equal-alignment-baseline-on-tspan.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 398 mismatched pixels, 2 off the crosshair
+text/dominant-baseline/hanging.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 733 mismatched pixels, 0 off the crosshair
+text/dominant-baseline/ideographic.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 396 mismatched pixels, 0 off the crosshair
+text/dominant-baseline/inherit.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 321 mismatched pixels, 1 off the crosshair
+text/dominant-baseline/mathematical.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 351 mismatched pixels, 4 off the crosshair
+text/dominant-baseline/middle.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 321 mismatched pixels, 1 off the crosshair
+text/dominant-baseline/nested.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 262 mismatched pixels, 0 off the crosshair
+text/dominant-baseline/no-change.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 246 mismatched pixels, 19 off the crosshair
+text/dominant-baseline/reset-size.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+text/dominant-baseline/sequential.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 238 mismatched pixels, 1 off the crosshair
+text/dominant-baseline/text-after-edge.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 396 mismatched pixels, 0 off the crosshair
+text/dominant-baseline/text-before-edge.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 397 mismatched pixels, 1 off the crosshair
+text/dominant-baseline/use-script.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+text/font-family/bold-sans-serif.svg fail text: fonts: the reference draws the generic or default family with a font that the suite does not ship (Times New Roman, Arial, Comic Sans MS, Impact); the runner maps the generic families as the resvg test harness does
+text/font-family/cursive.svg fail text: fonts: the reference draws the generic or default family with a font that the suite does not ship (Times New Roman, Arial, Comic Sans MS, Impact); the runner maps the generic families as the resvg test harness does
+text/font-family/double-quoted.svg pass
+text/font-family/fallback-1.svg fail text: fonts: the reference draws the generic or default family with a font that the suite does not ship (Times New Roman, Arial, Comic Sans MS, Impact); the runner maps the generic families as the resvg test harness does
+text/font-family/fallback-2.svg pass
+text/font-family/fantasy.svg fail text: fonts: the reference draws the generic or default family with a font that the suite does not ship (Times New Roman, Arial, Comic Sans MS, Impact); the runner maps the generic families as the resvg test harness does
+text/font-family/font-list.svg pass
+text/font-family/monospace.svg fail text: fonts: the reference draws the generic or default family with a font that the suite does not ship (Times New Roman, Arial, Comic Sans MS, Impact); the runner maps the generic families as the resvg test harness does
+text/font-family/noto-sans.svg pass
+text/font-family/sans-serif.svg fail text: fonts: the reference draws the generic or default family with a font that the suite does not ship (Times New Roman, Arial, Comic Sans MS, Impact); the runner maps the generic families as the resvg test harness does
+text/font-family/serif.svg fail text: fonts: the reference draws the generic or default family with a font that the suite does not ship (Times New Roman, Arial, Comic Sans MS, Impact); the runner maps the generic families as the resvg test harness does
+text/font-family/source-sans-pro.svg pass
+text/font-kerning/arabic-script.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 297 mismatched pixels, 4 off the crosshair
+text/font-kerning/as-property.svg fail text: rasterization: the crosshair line, and the antialiased edges of the black text over the identical red text show more red than in the reference; glyph positions match; 409 mismatched pixels, 66 off the crosshair
+text/font-kerning/none.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 349 mismatched pixels, 33 off the crosshair
+text/font-size-adjust/simple-case.svg fail text: reference: the reference image has an opaque white background
+text/font-size/em-nested-and-mixed.svg pass
+text/font-size/em-on-the-root-element.svg fail text: initial font size: the reference uses 12px (resvg); Chromium and this renderer use 16px
+text/font-size/em.svg pass
+text/font-size/ex-nested-and-mixed.svg pass
+text/font-size/ex-on-the-root-element.svg fail text: initial font size: the reference uses 12px (resvg); Chromium and this renderer use 16px
+text/font-size/ex.svg pass
+text/font-size/inheritance.svg pass
+text/font-size/mixed-values.svg pass
+text/font-size/named-value-without-a-parent.svg fail text: initial font size: the reference uses 12px (resvg); Chromium and this renderer use 16px
+text/font-size/named-value.svg fail text: initial font size: the reference uses 12px (resvg); Chromium and this renderer use 16px
+text/font-size/negative-size.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+text/font-size/nested-percent-values-1.svg fail text: glyph positions: the red text under the covering text shows at sub-pixel glyph position differences (92 mismatched pixels; Chromium differs from the reference too)
+text/font-size/nested-percent-values-2.svg fail text: glyph positions: the red text under the covering text shows at sub-pixel glyph position differences (92 mismatched pixels; Chromium differs from the reference too)
+text/font-size/percent-value-without-a-parent.svg fail text: initial font size: the reference uses 12px (resvg); Chromium and this renderer use 16px
+text/font-size/percent-value.svg fail text: glyph positions: the red text under the covering text shows at sub-pixel glyph position differences (92 mismatched pixels; Chromium differs from the reference too)
+text/font-size/simple-case.svg pass
+text/font-size/zero-size-on-parent-1.svg pass
+text/font-size/zero-size-on-parent-2.svg pass
+text/font-size/zero-size-on-parent-3.svg pass
+text/font-size/zero-size.svg pass
+text/font-stretch/extra-condensed.svg pass
+text/font-stretch/inherit.svg pass
+text/font-stretch/narrower.svg fail text: font-stretch: the SVG 1.1 keyword narrower is not valid CSS, as in Chromium
+text/font-style/inherit.svg pass
+text/font-style/italic.svg pass
+text/font-style/oblique.svg pass
+text/font-variant/inherit.svg pass
+text/font-variant/small-caps.svg pass
+text/font-weight/650.svg pass
+text/font-weight/700.svg pass
+text/font-weight/bold.svg pass
+text/font-weight/bolder-with-clamping.svg fail text: font faces: the reference does not group Noto Sans Black, Light, and Thin into Noto Sans; Chromium and this renderer select them by weight
+text/font-weight/bolder-without-parent.svg pass
+text/font-weight/bolder.svg pass
+text/font-weight/inherit.svg pass
+text/font-weight/invalid-number-1.svg pass
+text/font-weight/lighter-with-clamping.svg fail text: font faces: the reference does not group Noto Sans Black, Light, and Thin into Noto Sans; Chromium and this renderer select them by weight
+text/font-weight/lighter-without-parent.svg fail text: font faces: the reference does not group Noto Sans Black, Light, and Thin into Noto Sans; Chromium and this renderer select them by weight
+text/font-weight/lighter.svg pass
+text/font-weight/normal.svg pass
+text/font/font-shorthand.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 708 mismatched pixels, 0 off the crosshair
+text/font/simple-case.svg fail text: font: SVG 2 and Chromium have no font presentation attribute
+text/glyph-orientation-horizontal/simple-case.svg fail text: glyph-orientation: Chromium ignores glyph-orientation-horizontal, and so does this render (632 mismatched pixels against Chromium, 297 off the crosshair, from hinting); the reference turns the glyphs
+text/glyph-orientation-vertical/simple-case.svg fail text: glyph-orientation: Chromium ignores glyph-orientation-vertical, and so does this render (744 mismatched pixels against Chromium, 315 off the crosshair, from hinting); the reference sets the glyphs upright
+text/kerning/0.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 760 mismatched pixels, 38 off the crosshair
+text/kerning/10percent.svg fail text: known gap: a kerning length adds no spacing (SVG 1.1); Chromium ignores the kerning property and renders as here, and resvg fails the test too; 7645 mismatched pixels, 6878 off the crosshair
+text/lengthAdjust/spacingAndGlyphs.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 249 mismatched pixels, 0 off the crosshair
+text/lengthAdjust/text-on-path.svg pass
+text/lengthAdjust/vertical.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 391 mismatched pixels, 38 off the crosshair
+text/lengthAdjust/with-underline.svg fail text: decoration thickness: with textLength the reference draws the underline a tenth of the font size thick, as Chromium does; without textLength it uses the underline thickness of the font, as this renderer does (text-decoration/underline); 2495 mismatched pixels, 2234 off the crosshair
+text/letter-spacing/-3.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 270 mismatched pixels, 0 off the crosshair
+text/letter-spacing/0.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 273 mismatched pixels, 0 off the crosshair
+text/letter-spacing/1mm.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 269 mismatched pixels, 0 off the crosshair
+text/letter-spacing/3.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 270 mismatched pixels, 0 off the crosshair
+text/letter-spacing/5percent.svg fail text: spacing percentage: this renderer takes the percentage of the font size (CSS Text Level 4); the reference and Chromium resolve it otherwise
+text/letter-spacing/filter-bbox.svg fail text: the bounding box includes the letter spacing after the last character, as in Chromium; the reference leaves it out
+text/letter-spacing/large-negative.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+text/letter-spacing/mixed-scripts.svg fail text: cursive scripts: letter-spacing turns off the ligatures of Amiri in Chromium and in the reference; the public shaping API of SixLabors.Fonts cannot turn off a default feature, so the Arabic keeps its ligatures here
+text/letter-spacing/mixed-spacing.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 263 mismatched pixels, 0 off the crosshair
+text/letter-spacing/non-ASCII-character.svg fail text: text-anchor: the letter-spacing after the last character counts for the anchor in Chromium and here, not in the reference
+text/letter-spacing/normal.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 273 mismatched pixels, 0 off the crosshair
+text/letter-spacing/on-Arabic.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 294 mismatched pixels, 0 off the crosshair
+text/text-anchor/coordinates-list.svg fail text: reference: the reference image has an opaque white background
+text/text-anchor/end-on-text.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 303 mismatched pixels, 0 off the crosshair
+text/text-anchor/end-with-letter-spacing.svg fail text: text-anchor: the letter-spacing after the last character counts for the anchor in Chromium and here, not in the reference
+text/text-anchor/inheritance-1.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 197 mismatched pixels, 0 off the crosshair
+text/text-anchor/inheritance-2.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 306 mismatched pixels, 21 off the crosshair
+text/text-anchor/inheritance-3.svg fail text: text-anchor: the anchor of a chunk comes from its first character, as in Chromium
+text/text-anchor/invalid-value-on-text.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 324 mismatched pixels, 0 off the crosshair
+text/text-anchor/middle-on-text.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 300 mismatched pixels, 0 off the crosshair
+text/text-anchor/on-the-first-tspan.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 288 mismatched pixels, 0 off the crosshair
+text/text-anchor/on-tspan-with-arabic.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 360 mismatched pixels, 0 off the crosshair
+text/text-anchor/on-tspan.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 271 mismatched pixels, 0 off the crosshair
+text/text-anchor/start-on-text.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 324 mismatched pixels, 0 off the crosshair
+text/text-anchor/text-anchor-not-on-text-chunk.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 206 mismatched pixels, 0 off the crosshair
+text/text-decoration/all-types-inline-comma-separated.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 283 mismatched pixels, 0 off the crosshair
+text/text-decoration/all-types-inline-no-spaces.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 283 mismatched pixels, 0 off the crosshair
+text/text-decoration/all-types-inline.svg fail text: reference: the overline of the reference lies 3.8 user units lower than in the reference of the same decoration in all-types-nested, which matches here apart from the crosshair; 7165 mismatched pixels, 6818 off the crosshair
+text/text-decoration/all-types-nested.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 283 mismatched pixels, 0 off the crosshair
+text/text-decoration/indirect-with-multiple-colors.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 651 mismatched pixels, 0 off the crosshair
+text/text-decoration/indirect.svg fail text: reference: the reference draws a green stroke that the test does not set; Chromium renders the glyphs without it, as here; 5871 mismatched pixels, 5392 off the crosshair
+text/text-decoration/line-through.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 283 mismatched pixels, 0 off the crosshair
+text/text-decoration/outside-the-text-element.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 303 mismatched pixels, 0 off the crosshair
+text/text-decoration/overline.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 283 mismatched pixels, 0 off the crosshair
+text/text-decoration/style-resolving-1.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 283 mismatched pixels, 0 off the crosshair
+text/text-decoration/style-resolving-2.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 283 mismatched pixels, 0 off the crosshair
+text/text-decoration/style-resolving-3.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 283 mismatched pixels, 0 off the crosshair
+text/text-decoration/style-resolving-4.svg fail text: Chromium: a decoration takes its position and thickness from the font of the text, as in Chromium; the reference uses the font size of the tspan that sets it; 7554 mismatched pixels, 6864 off the crosshair
+text/text-decoration/tspan-decoration.svg fail text: rasterization: the crosshair line and the 0.5 wide strokes of the glyphs are antialiased differently; glyph and decoration positions match the reference; 268 mismatched pixels, 119 off the crosshair
+text/text-decoration/underline-with-dy-list-1.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 356 mismatched pixels, 0 off the crosshair
+text/text-decoration/underline-with-dy-list-2.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 347 mismatched pixels, 0 off the crosshair
+text/text-decoration/underline-with-rotate-list-3.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 313 mismatched pixels, 0 off the crosshair
+text/text-decoration/underline-with-rotate-list-4.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 288 mismatched pixels, 0 off the crosshair
+text/text-decoration/underline-with-y-list.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 356 mismatched pixels, 0 off the crosshair
+text/text-decoration/underline.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 283 mismatched pixels, 0 off the crosshair
+text/text-decoration/with-textLength-on-a-single-character.svg fail text: decoration thickness: with textLength the reference draws the underline a tenth of the font size thick, as Chromium does; without textLength it uses the underline thickness of the font, as this renderer does (text-decoration/underline); 820 mismatched pixels
+text/text-rendering/geometricPrecision.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 300 mismatched pixels, 0 off the crosshair
+text/text-rendering/on-tspan.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 300 mismatched pixels, 0 off the crosshair
+text/text-rendering/optimizeLegibility.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 300 mismatched pixels, 0 off the crosshair
+text/text-rendering/optimizeSpeed.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 300 mismatched pixels, 0 off the crosshair
+text/text-rendering/with-underline.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 327 mismatched pixels, 0 off the crosshair
+text/text/bidi-reordering.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 250 mismatched pixels, 1 off the crosshair
+text/text/complex-grapheme-split-by-tspan.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+text/text/complex-graphemes-and-coordinates-list.svg fail text: grapheme clusters: positions inside a cluster are ignored; Chromium and the reference differ too
+text/text/complex-graphemes.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 366 mismatched pixels, 0 off the crosshair
+text/text/compound-emojis-and-coordinates-list.svg fail text: colour emoji: bitmap glyphs (CBDT) do not render, so the emoji draw monochrome from Noto Emoji or not at all
+text/text/compound-emojis.svg fail text: colour emoji: bitmap glyphs (CBDT) do not render, so the emoji draw monochrome from Noto Emoji or not at all
+text/text/dx-and-dy-instead-of-x-and-y.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 277 mismatched pixels, 0 off the crosshair
+text/text/dx-and-dy-with-less-values-than-characters.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 257 mismatched pixels, 0 off the crosshair
+text/text/dx-and-dy-with-more-values-than-characters.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 322 mismatched pixels, 0 off the crosshair
+text/text/dx-and-dy-with-multiple-values.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 322 mismatched pixels, 0 off the crosshair
+text/text/em-and-ex-coordinates.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 369 mismatched pixels, 0 off the crosshair
+text/text/emojis.svg fail text: colour emoji: bitmap glyphs (CBDT) do not render, so the emoji draw monochrome from Noto Emoji or not at all
+text/text/escaped-text-1.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 310 mismatched pixels, 31 off the crosshair
+text/text/escaped-text-2.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 355 mismatched pixels, 0 off the crosshair
+text/text/escaped-text-3.svg fail text: glyph positions: the red text under the covering text shows at sub-pixel glyph position differences (353 mismatched pixels; Chromium differs from the reference too)
+text/text/escaped-text-4.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 360 mismatched pixels, 0 off the crosshair
+text/text/fill-rule=evenodd.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 338 mismatched pixels, 0 off the crosshair
+text/text/filter-bbox.svg fail text: rasterization; only the crosshair line differs, and the filter renders as in Chromium
+text/text/ligatures-handling-in-mixed-fonts-1.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 597 mismatched pixels, 0 off the crosshair
+text/text/ligatures-handling-in-mixed-fonts-2.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 544 mismatched pixels, 0 off the crosshair
+text/text/mm-coordinates.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 270 mismatched pixels, 0 off the crosshair
+text/text/nested.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 396 mismatched pixels, 0 off the crosshair
+text/text/no-coordinates.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 278 mismatched pixels, 0 off the crosshair
+text/text/percent-value-on-dx-and-dy.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 309 mismatched pixels, 0 off the crosshair
+text/text/percent-value-on-x-and-y.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 309 mismatched pixels, 0 off the crosshair
+text/text/real-text-height.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 672 mismatched pixels, 0 off the crosshair
+text/text/rotate-on-Arabic.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+text/text/rotate-with-an-invalid-angle.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 275 mismatched pixels, 0 off the crosshair
+text/text/rotate-with-less-values-than-characters.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 300 mismatched pixels, 0 off the crosshair
+text/text/rotate-with-more-values-than-characters.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 289 mismatched pixels, 0 off the crosshair
+text/text/rotate-with-multiple-values-and-complex-text.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 263 mismatched pixels, 0 off the crosshair
+text/text/rotate-with-multiple-values-underline-and-pattern.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 291 mismatched pixels, 0 off the crosshair
+text/text/rotate-with-multiple-values.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 289 mismatched pixels, 0 off the crosshair
+text/text/rotate.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 282 mismatched pixels, 0 off the crosshair
+text/text/simple-case.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 278 mismatched pixels, 0 off the crosshair
+text/text/transform.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 275 mismatched pixels, 0 off the crosshair
+text/text/x-and-y-with-dx-and-dy-lists.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 262 mismatched pixels, 0 off the crosshair
+text/text/x-and-y-with-dx-and-dy.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 277 mismatched pixels, 0 off the crosshair
+text/text/x-and-y-with-less-values-than-characters.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 297 mismatched pixels, 0 off the crosshair
+text/text/x-and-y-with-more-values-than-characters.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 319 mismatched pixels, 0 off the crosshair
+text/text/x-and-y-with-multiple-values-and-arabic-text.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 1011 mismatched pixels, 0 off the crosshair
+text/text/x-and-y-with-multiple-values-and-tspan.svg fail text: kerning: no kerning across a text chunk boundary, as in Chromium; the reference positions the chunk otherwise
+text/text/x-and-y-with-multiple-values.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 319 mismatched pixels, 0 off the crosshair
+text/text/xml-lang=ja.svg fail text: xml:lang: the render matches Chromium; the reference uses another glyph form
+text/text/xml-space.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 253 mismatched pixels, 0 off the crosshair
+text/text/zalgo.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 525 mismatched pixels, 0 off the crosshair
+text/textLength/150-on-parent.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 303 mismatched pixels, 2 off the crosshair
+text/textLength/150-on-tspan.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 299 mismatched pixels, 0 off the crosshair
+text/textLength/150.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 299 mismatched pixels, 0 off the crosshair
+text/textLength/40mm.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 298 mismatched pixels, 0 off the crosshair
+text/textLength/75percent.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 299 mismatched pixels, 0 off the crosshair
+text/textLength/arabic-with-lengthAdjust.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 227 mismatched pixels, 0 off the crosshair
+text/textLength/arabic.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 284 mismatched pixels, 0 off the crosshair
+text/textLength/inherit.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 303 mismatched pixels, 2 off the crosshair
+text/textLength/negative.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 303 mismatched pixels, 2 off the crosshair
+text/textLength/on-a-single-tspan.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 264 mismatched pixels, 0 off the crosshair
+text/textLength/on-text-and-tspan.svg fail text: textLength: as in Chromium, the textLength of the text element spreads over both chunks before their x positions apply; the reference differs (17806 mismatched pixels; Chromium 17445; 362 against Chromium, the crosshair)
+text/textLength/zero.svg fail text: textLength: a zero textLength has no effect, as in Chromium; the reference draws all glyphs at one position (8683 mismatched pixels; Chromium 8423; 356 against Chromium, the crosshair)
+text/textPath/closed-path.svg fail text: path length: Chromium measures the arcs differently, so its glyphs drift along the circle; this render lies closer to the reference (381 mismatched pixels; Chromium 7199)
+text/textPath/complex.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+text/textPath/dy-with-tiny-coordinates.svg fail text: path placement: the glyphs lie up to a pixel apart from the reference along the path, as in Chromium (3854 mismatched pixels; Chromium 13855; 13941 against Chromium); Chromium also spaces the tiny text wider, as it lays it out with a scaled font
+text/textPath/invalid-link.svg pass
+text/textPath/invalid-textPath-in-the-middle.svg fail text: textPath: as in Chromium, a textPath without a path hides its text, and the text after it takes the cross position 0 of the path, out of view (4890 mismatched pixels; Chromium 4911; 3 against Chromium)
+text/textPath/link-to-rect.svg fail text: reference: the reference image has an opaque white background; the render matches Chromium, which lays text only on a path element (0 mismatched pixels against Chromium)
+text/textPath/m-A-path.svg pass
+text/textPath/m-L-Z-path.svg fail text: path placement: the glyphs lie up to a pixel apart from the reference along the path; the baseline-shift of the textPath applies as in the reference (181 mismatched pixels; Chromium 1960; 653 against Chromium)
+text/textPath/method=stretch.svg fail text: path placement: the glyphs lie up to a pixel apart from the reference along the path, as in Chromium (1456 mismatched pixels; Chromium 1736; 171 against Chromium); method has no effect in Chromium
+text/textPath/mixed-children-1.svg fail text: path placement: the glyphs lie up to a pixel apart from the reference along the path, as in Chromium (3345 mismatched pixels; Chromium 3626; 171 against Chromium); the text after the path starts at its end point, as in Chromium
+text/textPath/mixed-children-2.svg fail text: path placement: the glyphs lie up to a pixel apart from the reference along the path, as in Chromium (7215 mismatched pixels; Chromium 7177; 150 against Chromium); the text after each path starts at its end point, as in Chromium
+text/textPath/nested.svg fail text: path placement: the glyphs lie up to a pixel apart from the reference along the path, as in Chromium (1447 mismatched pixels; Chromium 1655; 189 against Chromium)
+text/textPath/no-link.svg pass
+text/textPath/path-with-ClosePath.svg pass
+text/textPath/path-with-subpaths-and-startOffset.svg pass
+text/textPath/path-with-subpaths.svg pass
+text/textPath/side=right.svg pass
+text/textPath/simple-case.svg fail text: path placement: the glyphs lie up to a pixel apart from the reference along the path, as in Chromium (1456 mismatched pixels; Chromium 1736; 171 against Chromium)
+text/textPath/spacing=auto.svg fail text: path placement: the glyphs lie up to a pixel apart from the reference along the path, as in Chromium (1456 mismatched pixels; Chromium 1736; 171 against Chromium); spacing has no effect in Chromium
+text/textPath/startOffset=-100.svg fail text: path placement: the glyphs lie up to a pixel apart from the reference along the path, as in Chromium (436 mismatched pixels; Chromium 546; 7 against Chromium)
+text/textPath/startOffset=10percent.svg fail text: path placement: the glyphs lie up to a pixel apart from the reference along the path, as in Chromium (1684 mismatched pixels; Chromium 2168; 73 against Chromium)
+text/textPath/startOffset=30.svg fail text: path placement: the glyphs lie up to a pixel apart from the reference along the path, as in Chromium (1895 mismatched pixels; Chromium 2482; 192 against Chromium)
+text/textPath/startOffset=5mm.svg fail text: path placement: the glyphs lie up to a pixel apart from the reference along the path, as in Chromium (1696 mismatched pixels; Chromium 2079; 43 against Chromium)
+text/textPath/startOffset=9999.svg pass
+text/textPath/tspan-with-absolute-position.svg fail text: path placement: the glyphs lie up to a pixel apart from the reference along the path, as in Chromium (817 mismatched pixels; Chromium 1349; 52 against Chromium)
+text/textPath/tspan-with-relative-position.svg fail text: path placement: the glyphs lie up to a pixel apart from the reference along the path, as in Chromium (1399 mismatched pixels; Chromium 1753; 52 against Chromium)
+text/textPath/two-paths.svg fail text: path placement: the glyphs lie up to a pixel apart from the reference along the path, as in Chromium (2896 mismatched pixels; Chromium 3310; 378 against Chromium)
+text/textPath/very-long-text.svg fail text: path placement: the glyphs lie up to a pixel apart from the reference along the path, as in Chromium (3284 mismatched pixels; Chromium 3323; 12 against Chromium); the text after the path starts at its end point, as in Chromium
+text/textPath/with-baseline-shift-and-rotate.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+text/textPath/with-baseline-shift.svg pass
+text/textPath/with-big-letter-spacing.svg fail text: path placement: the glyphs lie up to a pixel apart from the reference along the path, as in Chromium (2544 mismatched pixels; Chromium 2567; 155 against Chromium); the middle of a glyph includes its letter-spacing, as in Chromium
+text/textPath/with-coordinates-on-text.svg fail text: path placement: the glyphs lie up to a pixel apart from the reference along the path, as in Chromium (1663 mismatched pixels; Chromium 1931; 53 against Chromium)
+text/textPath/with-coordinates-on-textPath.svg fail text: path placement: the glyphs lie up to a pixel apart from the reference along the path, as in Chromium (1451 mismatched pixels; Chromium 1727; 169 against Chromium)
+text/textPath/with-filter.svg fail specification: filter does not apply to textPath (Filter Effects: container elements, graphics elements, and use); the reference and Chromium apply it
+text/textPath/with-invalid-path-and-xlink-href.svg fail text: reference: the reference image has an opaque white background; the render matches Chromium, which finds no path for href="path1" (0 mismatched pixels against Chromium)
+text/textPath/with-letter-spacing.svg fail text: path placement: the glyphs lie up to a pixel apart from the reference along the path, as in Chromium (1840 mismatched pixels; Chromium 1738; 6 against Chromium)
+text/textPath/with-path-and-xlink-href.svg fail text: reference: the reference image has an opaque white background; the path attribute wins, as in Chromium (171 mismatched pixels against Chromium)
+text/textPath/with-path.svg fail text: reference: the reference image has an opaque white background; the path attribute works as in Chromium (171 mismatched pixels against Chromium)
+text/textPath/with-rotate.svg fail text: path placement: the glyphs lie up to a pixel apart from the reference along the path, as in Chromium (8040 mismatched pixels; Chromium 7813; 176 against Chromium); rotate turns a glyph about its point on the path, as in Chromium
+text/textPath/with-text-anchor.svg fail text: path placement: the glyphs lie up to a pixel apart from the reference along the path, as in Chromium (768 mismatched pixels; Chromium 1243; 5 against Chromium)
+text/textPath/with-transform-on-a-referenced-path.svg fail text: path placement: the glyphs lie up to a pixel apart from the reference along the path, as in Chromium (1421 mismatched pixels; Chromium 1799; 138 against Chromium)
+text/textPath/with-transform-outside-a-referenced-path.svg fail text: path placement: the glyphs lie up to a pixel apart from the reference along the path, as in Chromium (1464 mismatched pixels; Chromium 1749; 166 against Chromium)
+text/textPath/with-underline.svg fail text: path placement: the glyphs and their underline bands, one per glyph as in the reference, lie up to a pixel apart from the reference along the path (1472 mismatched pixels; Chromium 2981, with a thicker line; 1429 against Chromium)
+text/textPath/writing-mode=tb.svg fail text: path placement: the render matches Chromium (5 mismatched pixels against Chromium); the glyphs lie up to a pixel apart from the reference along the path (4415 mismatched pixels; Chromium 3802)
+text/tref/link-to-a-complex-text.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 197 mismatched pixels, 1 off the crosshair
+text/tref/link-to-a-non-SVG-element.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 396 mismatched pixels, 0 off the crosshair
+text/tref/link-to-a-non-text-element.svg fail text: tref: the reference takes the text of a rect; a tref here references only text elements, because the document keeps character data only inside text, and Chromium renders no tref at all
+text/tref/link-to-an-external-file-element.svg fail text: tref: the reference takes the text of an element in another file; the document never reads external files, and Chromium renders no tref at all
+text/tref/link-to-text.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 310 mismatched pixels, 31 off the crosshair
+text/tref/nested.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 396 mismatched pixels, 0 off the crosshair
+text/tref/position-attributes.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 310 mismatched pixels, 31 off the crosshair
+text/tref/style-attributes.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 310 mismatched pixels, 31 off the crosshair
+text/tref/with-a-title-child.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 196 mismatched pixels, 0 off the crosshair
+text/tref/with-text.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 196 mismatched pixels, 0 off the crosshair
+text/tref/xml-space.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 258 mismatched pixels, 1 off the crosshair
+text/tspan/bidi-reordering.svg fail text: shaping context: the Arabic letters do not join across the tspan boundary; Chromium gives HarfBuzz the neighbouring characters as context, and TextShaper.ShapeRun takes no context
+text/tspan/mixed-font-size.svg fail text: shaping: Chromium and this renderer shape each tspan apart; the reference shapes across the tspan boundary
+text/tspan/mixed-xml-space-1.svg fail text: white space: CSS white space rules as in Chromium, which differ from the reference
+text/tspan/mixed-xml-space-2.svg fail text: white space: CSS white space rules as in Chromium, which differ from the reference
+text/tspan/mixed-xml-space-3.svg fail text: white space: CSS white space rules as in Chromium, which differ from the reference
+text/tspan/mixed.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 253 mismatched pixels, 0 off the crosshair
+text/tspan/multiple-coordinates.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 332 mismatched pixels, 0 off the crosshair
+text/tspan/nested-rotate.svg pass
+text/tspan/nested-whitespaces.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 665 mismatched pixels, 0 off the crosshair
+text/tspan/nested.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 233 mismatched pixels, 0 off the crosshair
+text/tspan/only-with-y.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 277 mismatched pixels, 0 off the crosshair
+text/tspan/outside-the-text.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 396 mismatched pixels, 0 off the crosshair
+text/tspan/pseudo-multi-line.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 220 mismatched pixels, 0 off the crosshair
+text/tspan/rotate-and-display-none.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 361 mismatched pixels, 0 off the crosshair
+text/tspan/rotate-on-child.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 223 mismatched pixels, 0 off the crosshair
+text/tspan/sequential.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 253 mismatched pixels, 0 off the crosshair
+text/tspan/style-override.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 277 mismatched pixels, 0 off the crosshair
+text/tspan/text-shaping-across-multiple-tspan-1.svg fail text: shaping: Chromium and this renderer shape each tspan apart; the reference shapes across the tspan boundary
+text/tspan/text-shaping-across-multiple-tspan-2.svg fail text: shaping: Chromium and this renderer shape each tspan apart; the reference shapes across the tspan boundary
+text/tspan/transform.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 277 mismatched pixels, 0 off the crosshair
+text/tspan/tspan-bbox-1.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 206 mismatched pixels, 0 off the crosshair
+text/tspan/tspan-bbox-2.svg fail text: reference: the reference paints the underline of the text element with the gradient of the tspan; SVG 1.1 and Chromium paint it with the fill of the text element (black), as here; 1784 mismatched pixels, 1012 off the crosshair
+text/tspan/with-clip-path.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 397 mismatched pixels, 1 off the crosshair
+text/tspan/with-dy.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 278 mismatched pixels, 0 off the crosshair
+text/tspan/with-filter.svg fail specification: filter does not apply to tspan (Filter Effects: container elements, graphics elements, and use); the reference and Chromium apply it
+text/tspan/with-mask.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 277 mismatched pixels, 0 off the crosshair
+text/tspan/with-opacity.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 216 mismatched pixels, 1 off the crosshair
+text/tspan/with-x-and-y.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 277 mismatched pixels, 0 off the crosshair
+text/tspan/without-attributes.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 277 mismatched pixels, 0 off the crosshair
+text/tspan/xml-space-1.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 255 mismatched pixels, 0 off the crosshair
+text/tspan/xml-space-2.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 255 mismatched pixels, 0 off the crosshair
+text/unicode-bidi/bidi-override.svg fail text: right-to-left kerning: the order matches Chromium, but SixLabors.Fonts puts the kerning of Latin letters shaped right to left on other gaps than HarfBuzz (495 mismatched pixels against Chromium, 273 off the crosshair)
+text/word-spacing/-5.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 219 mismatched pixels, 0 off the crosshair
+text/word-spacing/0.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 226 mismatched pixels, 0 off the crosshair
+text/word-spacing/10.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 239 mismatched pixels, 0 off the crosshair
+text/word-spacing/2mm.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 231 mismatched pixels, 0 off the crosshair
+text/word-spacing/5percent.svg fail text: spacing percentage: this renderer takes the percentage of the font size (CSS Text Level 4); the reference and Chromium resolve it otherwise
+text/word-spacing/large-negative.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+text/word-spacing/normal.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 226 mismatched pixels, 0 off the crosshair
+text/writing-mode/arabic-with-rl.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 350 mismatched pixels, 0 off the crosshair
+text/writing-mode/horizontal-tb.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 277 mismatched pixels, 1 off the crosshair
+text/writing-mode/inheritance.svg fail text: vertical: the render matches Chromium (468 mismatched pixels, 72 off the crosshair, from hinting); the reference of the SVG 1.1 value tb draws the glyphs about 7 user units further right than the reference of vertical-rl, which this render matches
+text/writing-mode/invalid-value.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 276 mismatched pixels, 0 off the crosshair
+text/writing-mode/japanese-with-tb.svg fail text: vertical: the render matches Chromium within 1 pixel (2022 mismatched pixels, 1615 off the crosshair, from the hinting of the stems); the reference hangs the upright glyphs 2 user units lower
+text/writing-mode/lr-tb.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 276 mismatched pixels, 0 off the crosshair
+text/writing-mode/lr.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 276 mismatched pixels, 0 off the crosshair
+text/writing-mode/mixed-languages-with-tb-and-underline.svg fail text: vertical: the glyphs are placed as in mixed-languages-with-tb, where the reference puts the sideways Latin and Arabic further right; the underline runs down the left of the column with the metrics of the primary font, as in the reference; 2453 mismatched pixels, 2069 off the crosshair
+text/writing-mode/mixed-languages-with-tb.svg fail text: vertical: the render matches Chromium (383 mismatched pixels, 0 off the crosshair); the reference puts the sideways Latin about 1 user unit and the sideways Arabic about 3 user units further right, the Arabic on the central baseline of Amiri, where Chromium and this render use that of the primary font, Mplus 1p, as CSS takes the baselines of an inline box from its primary font
+text/writing-mode/on-tspan.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 276 mismatched pixels, 0 off the crosshair
+text/writing-mode/rl-tb.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 276 mismatched pixels, 0 off the crosshair
+text/writing-mode/rl.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 276 mismatched pixels, 0 off the crosshair
+text/writing-mode/tb-and-punctuation.svg fail text: vertical: the render matches Chromium (389 mismatched pixels, 0 off the crosshair); the reference draws the glyphs at about the same places with thinner strokes than the suite font gives
+text/writing-mode/tb-rl.svg fail text: vertical: the render matches Chromium (468 mismatched pixels, 72 off the crosshair, from hinting); the reference of the SVG 1.1 value tb draws the glyphs about 7 user units further right than the reference of vertical-rl, which this render matches
+text/writing-mode/tb-with-alignment.svg fail text: vertical: the render matches Chromium (446 mismatched pixels, 72 off the crosshair, from hinting); the reference of the SVG 1.1 value tb draws the glyphs about 7 user units further right than the reference of vertical-rl, which this render matches
+text/writing-mode/tb-with-dx-on-second-tspan.svg fail text: vertical: the render matches Chromium (466 mismatched pixels, 122 off the crosshair, from hinting); the reference of the SVG 1.1 value tb draws the glyphs about 7 user units further right than the reference of vertical-rl, which this render matches
+text/writing-mode/tb-with-dx-on-tspan.svg fail text: vertical: the render matches Chromium (663 mismatched pixels, 273 off the crosshair, from hinting); the reference of the SVG 1.1 value tb draws the glyphs about 7 user units further right than the reference of vertical-rl, which this render matches
+text/writing-mode/tb-with-dy-on-second-tspan.svg fail text: vertical: the render matches Chromium (1799 mismatched pixels, 1375 off the crosshair, a red fringe because the advances of the first chunk add up to 0.4 user units less than in Chromium); the reference of the SVG 1.1 value tb draws the glyphs about 7 user units further right than the reference of vertical-rl, which this render matches
+text/writing-mode/tb-with-rotate-and-underline.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+text/writing-mode/tb-with-rotate.svg skip undefined behavior: results.csv marks the test as undefined (chrome = 0)
+text/writing-mode/tb.svg fail text: vertical: the render matches Chromium (468 mismatched pixels, 72 off the crosshair, from hinting); the reference of the SVG 1.1 value tb draws the glyphs about 7 user units further right than the reference of vertical-rl, which this render matches
+text/writing-mode/vertical-lr.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 395 mismatched pixels, 22 off the crosshair
+text/writing-mode/vertical-rl.svg fail text: rasterization: the 0.5 wide crosshair line lies 1/8 pixel lower in Skia and tiny-skia than here; 395 mismatched pixels, 22 off the crosshair

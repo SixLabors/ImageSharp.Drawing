@@ -96,6 +96,7 @@ public readonly struct CompositionCommand
         this.TargetBounds = targetBounds;
         this.LayerBounds = layerBounds;
         this.DestinationOffset = destinationOffset;
+        this.BrushOffset = destinationOffset;
         this.clipDescriptor = clipDescriptor;
         this.IsInsideLayer = isInsideLayer;
         this.applyBarrier = applyBarrier;
@@ -148,6 +149,13 @@ public readonly struct CompositionCommand
     /// Gets the absolute destination offset where the local coverage should be composited.
     /// </summary>
     public Point DestinationOffset { get; }
+
+    /// <summary>
+    /// Gets the offset from the coordinates of the canvas to the target, which the batcher bakes into the brush. It is
+    /// <see cref="DestinationOffset"/> except for a glyph, whose destination offset also carries the whole-pixel part of
+    /// the glyph position, while its brush stays in the coordinates of the canvas.
+    /// </summary>
+    internal Point BrushOffset { get; init; }
 
     /// <summary>
     /// Gets the source path carried by the command.
