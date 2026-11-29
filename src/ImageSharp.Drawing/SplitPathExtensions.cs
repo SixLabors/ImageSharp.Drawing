@@ -89,6 +89,14 @@ public static class SplitPathExtensions
             patternOffset += patternLength;
         }
 
+        // An offset that is not finite, or a pattern length that is not a number, gives the walker a target it can
+        // never reach: an infinite offset into an infinite pattern has no phase. An infinite pattern element alone
+        // is valid; the span that it starts runs to the end of the contour.
+        if (float.IsNaN(patternLength) || !float.IsFinite(patternOffset))
+        {
+            return path;
+        }
+
         IEnumerable<ISimplePath> simplePaths = path.Flatten();
         List<IPath> segments = [];
         List<PointF> buffer = new(64);
@@ -135,6 +143,13 @@ public static class SplitPathExtensions
                 totalLength += Vector2.Distance(pts[j], pts[nextIndex]);
             }
 
+            // A contour with a point that is not finite has an infinite or NaN length. The walker below
+            // could not advance along such an edge, so the path stays unsplit, as for a runaway pattern.
+            if (!float.IsFinite(totalLength))
+            {
+                return path;
+            }
+
             if (totalLength > eps)
             {
                 float estimatedSegments = (totalLength / patternLength) * pattern.Length;
@@ -147,6 +162,9 @@ public static class SplitPathExtensions
             int ei = 0;
             Vector2 current = pts[0];
 
+            // The number of pattern elements in a row whose split did not move the current point.
+            int stalledElements = 0;
+
             while (ei < edgeCount)
             {
                 int nextIndex = p.IsClosed ? (ei + 1) % pts.Length : ei + 1;
@@ -158,6 +176,7 @@ public static class SplitPathExtensions
                 {
                     current = next;
                     ei++;
+                    stalledElements = 0;
                     continue;
                 }
 
@@ -172,6 +191,7 @@ public static class SplitPathExtensions
 
                     current = next;
                     ei++;
+                    stalledElements = 0;
                     targetLength -= segLen;
                     continue;
                 }
@@ -190,6 +210,7 @@ public static class SplitPathExtensions
                     online = !online;
                     current = next;
                     ei++;
+                    stalledElements = 0;
                     patternPos = (patternPos + 1) % pattern.Length;
                     targetLength = MathF.Abs(pattern[patternPos]) * strokeWidth;
                     continue;
@@ -198,6 +219,26 @@ public static class SplitPathExtensions
                 // Split inside this segment to end the current dash span.
                 float t = targetLength / segLen;
                 Vector2 split = current + (t * (next - current));
+
+                // A split that is not finite cannot advance along the segment.
+                if (!float.IsFinite(split.X) || !float.IsFinite(split.Y))
+                {
+                    return path;
+                }
+
+                // A zero-length element leaves the current point in place and the next element moves on. Far from
+                // the origin the spacing of the coordinates can exceed every element of the pattern: each split then
+                // rounds back to the current point, and the walker would never leave this segment. After one whole
+                // pattern without movement the pattern cannot be resolved here, so the path stays unsplit, as for a
+                // runaway pattern.
+                if (split != current)
+                {
+                    stalledElements = 0;
+                }
+                else if (++stalledElements > pattern.Length)
+                {
+                    return path;
+                }
 
                 if (online)
                 {

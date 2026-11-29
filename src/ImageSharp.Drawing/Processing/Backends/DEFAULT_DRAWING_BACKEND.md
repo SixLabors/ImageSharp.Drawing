@@ -128,6 +128,8 @@ The important separation is:
 - the brush renderer decides color
 - the backend executor binds the two together
 
+Two renderers avoid work that cannot change the result. The solid brush writes one pixel directly into the runs of full coverage when the blender gives that pixel there for every backdrop: an opaque color with normal source-over blending, or any color with normal source composition (the composition of `Clear`), at full opacity, into a pixel format with 8-bit or 16-bit integer channels and straight or no alpha (for 16-bit formats under source composition only an opaque or a transparent color). A transparent color under source composition writes the transparent pixel of zeros, which is what the blender writes, whatever the color channels of the brush. The solid brush blends the other pixels in pieces that start at multiples of the vector width of the blender, so every pixel takes the same blender loop as in one blend of the whole span. The proof rests on the straight-alpha blenders that `PixelBlenders<TPixel>` returns in ImageSharp 5.0.0-alpha.0.38 (the same equations and loop structure as in 4.1.2); a pixel format with associated alpha gets other blenders and is not admitted. For an opaque color under normal source-over blending at full opacity into `Rgba32`, on a processor with fused multiply-add, the solid brush also blends the partly covered pixels itself when every pixel of the piece is opaque or transparent: over an opaque pixel the equations of the blender reduce without rounding to one fused multiply-add per channel, `fma(s - b, c, b)`, and over a transparent pixel to the color with the alpha of the coverage (the pixel of zeros for coverage 0). Each pixel takes only its own lanes, so the loop that it would take in the blender does not matter. A piece with any other alpha goes to the blender unchanged. An exhaustive comparison with the blender (every pair of backdrop and color channel values with every coverage step of the rasterizer, and random rows with any coverage bit pattern) found no differing byte. Gradient renderers compute the positions of a whole span with one call before they interpolate the stops, and for `Rgba32` they pack the interpolated colors of the span with one bulk conversion (`FromAssociatedScaledVector4Destructive` or `FromUnassociatedScaledVector4Destructive`, after the alpha representation of the brush), which gives the bytes of the per-pixel encoder.
+
 Renderers are memoized per scene item: `FillSceneItem.GetRenderer<TPixel>(...)` and `StrokeSceneItem.GetRenderer<TPixel>(...)` create the renderer on first use and cache it, and `RenderScene` warms every renderer before the parallel row pass so the hot loop never constructs one.
 
 ### Worker State
@@ -139,9 +141,11 @@ It owns worker-local scratch such as:
 - raster scratch (`DefaultRasterizer.WorkerScratch`)
 - a second scratch reserved for path clip rasterization
 - a reusable path clip coverage buffer
+- one `PathClipBand` per clip descriptor index, which holds the rows of the last rasterized band of a path clip
+- one layer band buffer per nesting level of inline layers (`BeginLayerBand`), at least the tile height and at least as wide as the widest layer band of that level so far: the first band of a level sets the width, and a wider band grows the buffer to at least twice its width, capped at the destination width
 - the brush workspace
 
-This is how the backend avoids allocating fresh buffers for every row item during the hot parallel pass. Each `Parallel.For` worker gets one instance through `localInit` and disposes it in `localFinally`.
+This is how the backend avoids allocating fresh buffers for every row item during the hot parallel pass. Each `Parallel.For` worker gets one instance through `localInit` and returns it to a pool in `localFinally`. The loops plan their tasks as `ParallelRowIterator` of ImageSharp does: at most one task per band and per 4,096 pixels (`ParallelExecutionSettings.DefaultMinimumPixelsProcessedPerTask`), and at most the configured degree of parallelism. When that gives one task (one band, at most 4,096 pixels, or a degree of 1), the loop runs on the calling thread with one rented state instead of a `Parallel.For`. This applies to the scene rows of each segment, to the write-back of an apply item, and to the composite of a scoped layer.
 
 ## The Big Picture Flow
 
@@ -270,7 +274,7 @@ sequenceDiagram
     Render->>Worker: Dispose (localFinally)
 ```
 
-Each row replays its operation stream through a `SceneOperationCursor`. The operations are `FillItem`, `StrokeItem`, `BeginLayer`, and `EndLayer`. Layer execution is recursive rather than stack-backed: `BeginLayer` allocates a clean temporary `BandTarget<TPixel>`, the nested call renders into it from the same cursor, and the band is blended back with the layer's graphics options when the scope ends.
+Each row replays its operation stream through a `SceneOperationCursor`. The operations are `FillItem`, `StrokeItem`, `BeginLayer`, and `EndLayer`. Layer execution is recursive rather than stack-backed: `BeginLayer` takes the layer band buffer of its nesting level from the worker state (`WorkerState<TPixel>.BeginLayerBand`), clears the region of the band, and wraps it in a `BandTarget<TPixel>`; the nested call renders into it from the same cursor, and the band is blended back with the layer's graphics options when the scope ends (`EndLayerBand`). An inline layer covers at most one band and lives only until it is blended back, so one buffer per level serves every inline layer that the worker renders; a nested layer uses the buffer of the next level while its parent stays open. Before phase 6 of the SVG work each inline layer band allocated its own clean `Buffer2D<TPixel>`, whose managed wrapper objects were most of what a render of a document with many layers allocated during the scene render.
 
 There are two important ownership patterns in that pass:
 
@@ -315,7 +319,11 @@ flowchart LR
     E --> F[Pixels updated]
 ```
 
-Clip descriptors are applied by kind: rectangle clips narrow the span analytically, integer-region and region clips test rectangle membership, and path clips multiply the span by coverage rasterized from `PreparedPathClipState`, retained clip raster data built once per scene item at scene-creation time. Descriptors are recorded in canvas space and anchored through the item's destination offset so clips track the drawn geometry.
+Clip descriptors are applied by kind: rectangle clips narrow the span analytically (the interior columns, whose coverage on the axis is exactly 1, pass as one run without a test per column), integer-region and region clips test rectangle membership, and path clips multiply the span by coverage rasterized from `PreparedPathClipState`, retained clip raster data built once per scene item at scene-creation time. The rasterizer emits a path clip one band of 16 rows at a time, and a scene item asks for the same clip band for every span of each of its rows, so the worker keeps the emitted rows of the last band per clip index (`PathClipBand`) and rasterizes the band again only for another clip geometry or band; the clip coverage of a span is then a copy of its row. The path clip splits the span into runs of equal clip coverage with a vectorized search. Descriptors are recorded in canvas space and anchored through the item's destination offset so clips track the drawn geometry.
+
+A rectangle clip that cannot change any span of an item band is skipped. When the row handler is created for one band of one item, it intersects the band target with the item's interest (every span it passes on lies in that rectangle) and marks each intersecting rectangle clip, among the first 64 descriptors, whose interior rows and columns contain that rectangle. The interior is the set of pixels whose axis coverage is exactly 1 by the comparisons of the clip itself (`GetInteriorColumns`), so such a clip would pass every span on as one run with the multiplier 1 and the same slices: skipping it gives the next descriptor the same call. The root viewport clip of an SVG document and the viewport clips of `use` instances are the common case.
+
+A retained scene can store the coverage of its small fill items (`FlushScene.StoreSmallFillCoverage`, internal; items whose bands hold at most 128 x 128 pixels). The method runs the scan of every band of such an item once with a handler that records each call (row, start column, coverage values), and a replay then hands the recorded calls, in the same order and with copies of the same values, to the row handler of the band instead of scanning (`ExecuteFillOperation`). The emitted coverage depends only on the retained geometry and the band, so the pixels are those of a replay that scans. Only the scene cache of the SVG code calls it, for scenes that it keeps; a scene from `DrawingCanvas.CreateScene` stores nothing. The stored coverage is managed memory held by the scene (a table by item index, created only when the scene stores coverage), released with it, and its bytes are counted by the caller.
 
 This is why the brush renderer can stay target-unbound. It receives the destination row slice and coverage data at execution time rather than owning the destination frame itself.
 
@@ -325,17 +333,21 @@ An apply item runs a caller-supplied image processor over a path region as part 
 
 `ExecuteApplyItem`:
 
-1. copies the covered target rectangle into a temporary `Image<TPixel>`
+1. copies the covered target rectangle into a temporary `Image<TPixel>`; the rectangle of the item is absolute (scene creation moves the canvas rectangle by the destination offset of the command, which is not zero on a region canvas), and the copy subtracts the absolute origin of the current target, which is the frame for the root target and the layer bounds for a scoped layer
 2. runs the recorded operation through `Mutate`
 3. writes the processed pixels back through an `ImageBrush` driven by the apply item's retained coverage, in parallel over the item's row bands
 
 Write-back uses Src semantics: the item's graphics options were cloned via `CloneForClearOperation` (Src alpha composition at full blend), so the processed pixels replace the covered region outright, including transparency, instead of blending over it. Rows preceding the barrier are guaranteed complete because segments execute in order.
 
+An effect that can run on rows (`LayerEffect.ProcessesRows`, internal; the luminance effects of SVG masks) skips the image and the processor: the backend copies the covered rectangle into a clean pooled `Buffer2D<TPixel>` of the same size, the effect processes it in place (`LayerEffect.ProcessRows`) with the conversions that its operation would make, and the write-back reads the buffer through the image brush renderer with the placement and wrap of the general path (`ImageBrush.CreateRenderer`, internal). The pixels are the same as with the image and the processor.
+
+The image brush renderer, which writes the processed pixels back, has two shortcuts that keep its pixels. A span whose columns all lie inside the source region reads one run of the source row (every wrap mode maps a coordinate inside the region to itself). Under normal source composition at full opacity, into a format with 8-bit channels and straight alpha or no alpha, it copies the source pixel into each pixel of a run of coverage exactly 1 (the pixel of zeros for a transparent source pixel) and blends the rest of the row in pieces that start at multiples of the vector width of the blender: the proof of the clear of the solid brush, applied per pixel.
+
 ## Layer Composition
 
 CPU layer composition is a separate concern from path rasterization.
 
-Inline layers composite band-by-band during row execution (`CompositeLayerBand`), and scoped layers composite as a whole after their segments finish (`CompositeLayerTarget`), both using `PixelBlender<TPixel>` with the layer's graphics options. Scoped composition partitions the overlap on the same absolute tile grid used for rendering so the parallel blend never shares a destination row between workers.
+Inline layers composite band-by-band during row execution (`CompositeLayerBand`), and scoped layers composite as a whole after their segments finish (`CompositeLayerTarget`), both using `PixelBlender<TPixel>` with the layer's graphics options. A layer blends with one amount, its blend percentage, so the composite calls the overload of `Blend` with a constant amount and caller scratch. It gives the same bytes as a row of equal amounts: both overloads run the same vector loops over the same groups of pixels and the same scalar tail, and pass the operator the amount clamped to [0, 1] in every lane; `GraphicsOptions.BlendPercentage` is validated to lie in [0, 1], where the clamp keeps the value to the bit. Scoped composition partitions the overlap on the same absolute tile grid used for rendering so the parallel blend never shares a destination row between workers.
 
 `ComposeLayer<TPixel>()` additionally exposes frame-to-frame composition using `PixelBlender<TPixel>` for callers outside scene execution. That path exists because compositing an already-rasterized layer is a different problem from scanning geometry into coverage.
 
@@ -353,6 +365,7 @@ Owned by `FlushScene` (and therefore by the retained `DefaultDrawingBackendScene
 - retained raster geometry and start-cover storage
 - retained path clip raster data
 - row and segment structures
+- the stored coverage of small fill items, when the scene stores it (managed memory, released with the scene)
 
 Disposed when the scene is disposed; short-lived scenes are disposed after one replay entry.
 
@@ -361,17 +374,18 @@ Disposed when the scene is disposed; short-lived scenes are disposed after one r
 Owned by `WorkerState<TPixel>` during execution:
 
 - raster scratch and path-clip scratch
-- path-clip coverage buffer
+- path-clip coverage buffer and the path clip bands
+- the layer band buffers of inline layers, one per nesting level
 - brush workspace
 
-Disposed when the worker completes (`localFinally`).
+Returned to the worker pool when the worker completes (`localFinally`); the path clip bands forget their geometry then, so a pooled state keeps no reference to a finished scene. The pool releases its states on a generation 2 collection when nothing rented one since the previous collection.
 
 ### Execution-scoped
 
 Created during execution and released with it:
 
-- temporary layer `BandTarget<TPixel>` buffers
-- the temporary apply source image
+- the buffers of scoped layers (`ExecuteSceneSegments`), one per layer, from the memory allocator of the configuration
+- the temporary apply source image, or the pooled snapshot buffer of an effect that runs on rows
 
 That ownership model keeps allocation and disposal aligned with real work lifetime.
 

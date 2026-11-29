@@ -143,7 +143,7 @@ internal sealed class DrawingCanvasBatcher<TPixel>
         }
 
         this.hasBrushTransforms |= composition.Kind is CompositionCommandKind.FillLayer
-            && composition.Transform != Matrix4x4.Identity;
+            && (composition.Transform != Matrix4x4.Identity || composition.BrushOffset != Point.Empty);
     }
 
     /// <summary>
@@ -155,7 +155,7 @@ internal sealed class DrawingCanvasBatcher<TPixel>
         this.EnsureCommandCapacity(this.commandCount + 1);
         this.commands[this.commandCount++] = new StrokePathCompositionSceneCommand(command);
         this.hasDashes |= command.Pen.StrokePattern.Length >= 2;
-        this.hasBrushTransforms |= command.Transform != Matrix4x4.Identity;
+        this.hasBrushTransforms |= command.Transform != Matrix4x4.Identity || command.BrushOffset != Point.Empty;
     }
 
     /// <summary>
@@ -166,7 +166,7 @@ internal sealed class DrawingCanvasBatcher<TPixel>
     {
         this.EnsureCommandCapacity(this.commandCount + 1);
         this.commands[this.commandCount++] = new LineSegmentCompositionSceneCommand(command);
-        this.hasBrushTransforms |= command.Transform != Matrix4x4.Identity;
+        this.hasBrushTransforms |= command.Transform != Matrix4x4.Identity || command.DestinationOffset != Point.Empty;
     }
 
     /// <summary>
@@ -177,7 +177,7 @@ internal sealed class DrawingCanvasBatcher<TPixel>
     {
         this.EnsureCommandCapacity(this.commandCount + 1);
         this.commands[this.commandCount++] = new PolylineCompositionSceneCommand(command);
-        this.hasBrushTransforms |= command.Transform != Matrix4x4.Identity;
+        this.hasBrushTransforms |= command.Transform != Matrix4x4.Identity || command.DestinationOffset != Point.Empty;
     }
 
     /// <summary>
@@ -719,7 +719,13 @@ internal sealed class DrawingCanvasBatcher<TPixel>
         if (command is PathCompositionSceneCommand pathCommand)
         {
             CompositionCommand composition = pathCommand.Command;
-            if (composition.Kind == CompositionCommandKind.FillLayer && composition.Transform != Matrix4x4.Identity)
+            if (composition.Kind != CompositionCommandKind.FillLayer)
+            {
+                return;
+            }
+
+            Matrix4x4 brushTransform = GetBrushTransform(composition.Transform, composition.BrushOffset);
+            if (brushTransform != Matrix4x4.Identity)
             {
                 // The batcher is the brush normalization boundary. Backends still use
                 // DrawingOptions.Transform for geometry, but brush coordinates are prepared
@@ -728,7 +734,7 @@ internal sealed class DrawingCanvasBatcher<TPixel>
                 // glyph command reaches here because its composed transform carries the
                 // sub-pixel fraction, so the rebuild is skipped when nothing changed.
                 Brush brush = composition.Brush.Transform(
-                    composition.Transform,
+                    brushTransform,
                     composition.RasterizerOptions.Interest,
                     composition.RasterizerOptions.Interest);
 
@@ -742,14 +748,14 @@ internal sealed class DrawingCanvasBatcher<TPixel>
                         composition.TargetBounds,
                         composition.DestinationOffset,
                         composition.OwnerLayer,
-                        composition.SubPixelOffset);
+                        composition.SubPixelOffset) with { BrushOffset = composition.BrushOffset };
                 }
             }
         }
         else if (command is StrokePathCompositionSceneCommand strokePathCommand)
         {
             StrokePathCommand composition = strokePathCommand.Command;
-            Matrix4x4 transform = composition.Transform;
+            Matrix4x4 transform = GetBrushTransform(composition.Transform, composition.BrushOffset);
             bool hasTransform = transform != Matrix4x4.Identity;
             Brush brush = hasTransform
                 ? composition.Brush.Transform(
@@ -782,13 +788,16 @@ internal sealed class DrawingCanvasBatcher<TPixel>
                     composition.Pen,
                     composition.IsInsideLayer,
                     composition.OwnerLayer,
-                    composition.SubPixelOffset);
+                    composition.SubPixelOffset)
+                {
+                    BrushOffset = composition.BrushOffset,
+                };
             }
         }
         else if (command is LineSegmentCompositionSceneCommand lineSegmentCommand)
         {
             StrokeLineSegmentCommand composition = lineSegmentCommand.Command;
-            Matrix4x4 transform = composition.Transform;
+            Matrix4x4 transform = GetBrushTransform(composition.Transform, composition.DestinationOffset);
             if (transform != Matrix4x4.Identity)
             {
                 Brush brush = composition.Brush.Transform(
@@ -818,7 +827,7 @@ internal sealed class DrawingCanvasBatcher<TPixel>
         else if (command is PolylineCompositionSceneCommand polylineCommand)
         {
             StrokePolylineCommand composition = polylineCommand.Command;
-            Matrix4x4 transform = composition.Transform;
+            Matrix4x4 transform = GetBrushTransform(composition.Transform, composition.DestinationOffset);
             if (transform != Matrix4x4.Identity)
             {
                 Brush brush = composition.Brush.Transform(
@@ -844,6 +853,30 @@ internal sealed class DrawingCanvasBatcher<TPixel>
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Returns the transform that maps the brush of a command from canvas coordinates to the target.
+    /// </summary>
+    /// <remarks>
+    /// Backends place the geometry of a command with its transform and then its destination offset,
+    /// and they evaluate brushes at target pixel positions. The offset of the canvas is not zero for a
+    /// canvas made by <see cref="DrawingCanvas.CreateRegion(Rectangle)"/>, so the brush takes the same
+    /// translation as the geometry (the brush offset of the command, which leaves out the glyph position
+    /// that the destination offset of a glyph also carries). A canvas over a whole frame has a zero
+    /// offset and keeps its transform.
+    /// </remarks>
+    /// <param name="transform">The command transform.</param>
+    /// <param name="brushOffset">The offset from canvas coordinates to target coordinates.</param>
+    /// <returns>The brush transform.</returns>
+    private static Matrix4x4 GetBrushTransform(Matrix4x4 transform, Point brushOffset)
+    {
+        if (brushOffset == Point.Empty)
+        {
+            return transform;
+        }
+
+        return transform * Matrix4x4.CreateTranslation(brushOffset.X, brushOffset.Y, 0F);
     }
 
     /// <summary>

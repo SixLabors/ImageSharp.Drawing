@@ -248,6 +248,8 @@ This is the architectural center of gravity: normalization that must be identica
 
 After preparation, disposal replay walks the canvas timeline in order. Command-range entries become short-lived retained scenes through `backend.CreateScene(...)`, and those scenes are then rendered through `backend.RenderScene(...)`.
 
+A retained scene that the caller passed to `RenderScene(...)` is a command inside a range. When it is the only work of its range, the backend renders it directly. On the CPU backend a range that holds such scenes and other work becomes one short-lived scene, which runs the rows of each retained scene inside its own row bands, so every band receives all its work in one pass over the target. Other backends render each retained scene outside every layer as its own pass, between the runs of commands around it.
+
 From that point the CPU and GPU paths diverge.
 
 The CPU backend lowers each command batch into a row-oriented retained representation through `FlushScene` during `CreateScene(...)` and then composites into memory during `RenderScene(...)`.
@@ -356,6 +358,14 @@ The child:
 - inherits the parent's clip state; the shared clip stream is re-anchored at the child's destination offset before the child records draws
 
 The child canvas has local coordinates starting at `(0, 0)`, but its frame bounds resolve to the correct absolute position inside the parent target.
+
+Everything that a draw on the child places by coordinates moves by the destination offset of the child, so a draw on the child gives the pixels of the same draw on the parent with its coordinates moved by the offset of the region:
+
+- geometry and clips: the backends add the destination offset after the transform of the command
+- brushes: `DrawingCanvasBatcher<TPixel>.PrepareCommand` bakes the destination offset into the brush transform as a translation after the command transform, so gradient brushes and other brushes with spatial parameters follow the geometry; position-independent brushes are unchanged, and `ImageBrush` already anchors at the interest rectangle of the command, which includes the offset
+- apply barriers and layer effects: the rectangle that an apply item reads and writes is moved by the destination offset when the scene is created, so it is absolute like the target bounds
+
+A canvas over a whole frame has a zero destination offset, so these steps change nothing for it.
 
 That distinction matters. It means the region API is a coordinate-system convenience, not a request to fork rendering into a totally separate backend pipeline.
 

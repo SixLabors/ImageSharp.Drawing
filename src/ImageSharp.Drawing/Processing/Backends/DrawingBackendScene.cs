@@ -37,6 +37,11 @@ public abstract class DrawingBackendScene : IDisposable
     /// </summary>
     public Rectangle Bounds { get; }
 
+    /// <summary>
+    /// Gets the resources that the scene keeps alive and disposes with itself, or <see langword="null"/> for none.
+    /// </summary>
+    internal IReadOnlyList<IDisposable>? OwnedResources => this.ownedResources;
+
     /// <inheritdoc />
     public void Dispose()
     {

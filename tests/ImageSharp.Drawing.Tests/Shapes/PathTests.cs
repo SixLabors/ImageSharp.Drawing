@@ -112,6 +112,17 @@ public class PathTests
     public void TryParseSvgPath_ReturnsFalseForInvalidPathDataBoundaries(string svgPath)
         => Assert.False(Path.TryParseSvgPath(svgPath, out _));
 
+    // SVG path numbers allow an exponent, as in "1e1". The number scanner used to stop at the exponent marker.
+    [Theory]
+    [InlineData("M 1e1 0 L 2E1 1e-0")]
+    [InlineData("M1e1,0L2e+1,1")]
+    [InlineData("M 100e-1 0 h 10 v 1")]
+    public void TryParseSvgPath_ReadsNumbersWithExponents(string svgPath)
+    {
+        Assert.True(Path.TryParseSvgPath(svgPath, out IPath path));
+        Assert.Equal(new RectangleF(10, 0, 10, 1), path.Bounds);
+    }
+
     [Fact]
     public void PathCollection_EnumerableConstructor_PreservesPaths()
     {
@@ -201,5 +212,27 @@ public class PathTests
         Assert.Equal(2, transformedBounds.Length);
         Assert.Equal(new RectangleF(8, 13, 3, 4), transformedBounds[0]);
         Assert.Equal(new RectangleF(17, 31, 5, 6), transformedBounds[1]);
+    }
+
+    [Theory]
+
+    // Far from the origin the spacing of the coordinates (8 at 1e8) exceeds the dash, so a split cannot advance.
+    [InlineData("M100000000 50 h100", 1F, 1F, 0F)]
+
+    // An arc with a radius near the largest float flattens to points that are not finite.
+    [InlineData("M10 80 A 3.4e38 20 15 1 0 80 90", 1F, 5F, 0F)]
+
+    // Pattern elements and an offset that overflow as multiples of a tiny stroke width.
+    [InlineData("M0 0 h100", 1E-45F, float.PositiveInfinity, 0F)]
+    [InlineData("M0 0 h100", 1F, 5F, float.PositiveInfinity)]
+    [InlineData("M0 0 h100", 1F, 5F, float.NaN)]
+    public void GenerateDashes_ReturnsForAPatternItCannotWalk(string data, float strokeWidth, float dash, float offset)
+    {
+        Assert.True(Path.TryParseSvgPath(data, out IPath path));
+
+        // The walker looped forever on these inputs, so the call runs apart from the test thread.
+        Task<IPath> dashes = Task.Run(() => path.GenerateDashes(strokeWidth, [dash, dash], offset));
+
+        Assert.True(dashes.Wait(TimeSpan.FromSeconds(30)));
     }
 }

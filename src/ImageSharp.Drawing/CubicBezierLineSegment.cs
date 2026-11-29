@@ -2,6 +2,7 @@
 // Licensed under the Six Labors Split License.
 
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using SixLabors.ImageSharp.Drawing.Helpers;
 
 namespace SixLabors.ImageSharp.Drawing;
@@ -65,6 +66,18 @@ public sealed class CubicBezierLineSegment : ILineSegment
     }
 
     /// <summary>
+    /// Receives the flattened points in order.
+    /// </summary>
+    private interface IPointSink
+    {
+        /// <summary>
+        /// Receives the next point.
+        /// </summary>
+        /// <param name="point">The point.</param>
+        public void Add(PointF point);
+    }
+
+    /// <summary>
     /// Gets the control points.
     /// </summary>
     public IReadOnlyList<PointF> ControlPoints => this.controlPoints;
@@ -76,7 +89,24 @@ public sealed class CubicBezierLineSegment : ILineSegment
     public PointF EndPoint => this.controlPoints[^1];
 
     /// <inheritdoc />
-    public RectangleF Bounds => CalculateBounds(this.GetFlattenedPoints(Vector2.One));
+    public RectangleF Bounds
+    {
+        get
+        {
+            FlattenedCache? hit = Volatile.Read(ref this.flattenedCache);
+            if (hit is not null && hit.Scale == Vector2.One)
+            {
+                return CalculateBounds(hit.Points);
+            }
+
+            // The bounds are those of the points that a flattening at scale one gives. They are taken from
+            // the points as they are produced, in the same order, so the result is the same as from the
+            // retained array, without allocating one or replacing a cached flattening at the render scale.
+            BoundsSink sink = new();
+            Flatten(this.controlPoints, Vector2.One, ref sink);
+            return sink.ToBounds();
+        }
+    }
 
     /// <inheritdoc />
     public int LinearVertexCount(Vector2 scale) => this.GetFlattenedPoints(scale).Length;
@@ -158,8 +188,22 @@ public sealed class CubicBezierLineSegment : ILineSegment
 
         // Flattened points are cached as a retained array, so use the builder to avoid
         // the intermediate collection and copy a list would generate.
-        FlattenedPointBuilder output = new(curveCount * 4);
+        BuilderSink output = new(new FlattenedPointBuilder(curveCount * 4));
+        Flatten(controlPoints, scale, ref output);
+        return output.Builder.Detach();
+    }
 
+    /// <summary>
+    /// Produces the flattened points of every cubic in <paramref name="controlPoints"/> in order.
+    /// </summary>
+    /// <typeparam name="TSink">The receiver of the points.</typeparam>
+    /// <param name="controlPoints">The bezier control points; the length is a multiple of 3 plus 1.</param>
+    /// <param name="scale">The X/Y scale at which the curve is flattened.</param>
+    /// <param name="output">The sink that each point is passed to.</param>
+    private static void Flatten<TSink>(PointF[] controlPoints, Vector2 scale, ref TSink output)
+        where TSink : struct, IPointSink
+    {
+        int curveCount = (controlPoints.Length - 1) / 3;
         for (int curveIndex = 0; curveIndex < curveCount; curveIndex++)
         {
             int nodeIndex = curveIndex * 3;
@@ -173,16 +217,58 @@ public sealed class CubicBezierLineSegment : ILineSegment
                 output.Add((PointF)p0);
             }
 
-            SubdivideAndAppend(0F, 1F, p0, p3, p0, p1, p2, p3, ref output, 0);
+            // A control point that is not finite, for example after an overflow in the arc conversion or in a
+            // transform, gives a curve without a shape. Its flatness test never passes, so the subdivision would
+            // run to the depth limit and produce about two million points. Such a curve keeps only its end points.
+            if (IsFinite(p0) && IsFinite(p1) && IsFinite(p2) && IsFinite(p3))
+            {
+                SubdivideAndAppend(0F, 1F, p0, p3, p0, p1, p2, p3, GetFlatnessSqrTolerance(p0, p1, p2, p3), ref output, 0);
+            }
+
             output.Add((PointF)p3);
         }
+    }
 
-        return output.Detach();
+    /// <summary>
+    /// Returns whether both coordinates of a point are finite.
+    /// </summary>
+    /// <param name="point">The point.</param>
+    /// <returns><see langword="true"/> if neither coordinate is infinite or NaN.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool IsFinite(Vector2 point) => float.IsFinite(point.X) && float.IsFinite(point.Y);
+
+    /// <summary>
+    /// Returns the squared flatness tolerance of one cubic: <see cref="FlatnessSqrTolerance"/>, or the rounding error of
+    /// the flatness test at the magnitude of the control points when that is larger.
+    /// </summary>
+    /// <remarks>
+    /// The flatness test compares two points computed in single precision: the curve point at the middle of a span (a
+    /// sum of four products) and the middle of its chord. Each carries a rounding error of a few units in the last place
+    /// of the largest coordinate <c>m</c>, about <c>m × 2^-24</c> per operation, so the measured deviation can be wrong by
+    /// up to about <c>8 × m × 2^-24 = m × 2^-21</c>. When that exceeds the tolerance of 1/64, the test can fail at every
+    /// depth however flat the span is, and the subdivision runs to its depth limit: about two million points per cubic.
+    /// The tolerance therefore never goes below that error. It changes nothing while <c>m</c> is at most 2^15 = 32768
+    /// (2^15 × 2^-21 = 2^-6 = 1/64); above that, the polyline is as close to the curve as single precision can place
+    /// it. Since the deviation of a span shrinks four times per level and starts at most at the size of the control
+    /// polygon (a few times <c>m</c>), a span meets the tolerance within about 11 levels, so a cubic gives at most about
+    /// 2^11 points.
+    /// </remarks>
+    /// <param name="p0">The start point of the cubic.</param>
+    /// <param name="p1">The first control point of the cubic.</param>
+    /// <param name="p2">The second control point of the cubic.</param>
+    /// <param name="p3">The end point of the cubic.</param>
+    /// <returns>The squared tolerance.</returns>
+    private static float GetFlatnessSqrTolerance(Vector2 p0, Vector2 p1, Vector2 p2, Vector2 p3)
+    {
+        Vector2 extent = Vector2.Max(Vector2.Max(Vector2.Abs(p0), Vector2.Abs(p1)), Vector2.Max(Vector2.Abs(p2), Vector2.Abs(p3)));
+        float roundingError = MathF.Max(extent.X, extent.Y) * (1F / (1 << 21));
+        return MathF.Max(FlatnessSqrTolerance, roundingError * roundingError);
     }
 
     /// <summary>
     /// Recursively subdivides the scaled cubic segment, appending midpoints in left-to-right order.
     /// </summary>
+    /// <typeparam name="TSink">The receiver of the points.</typeparam>
     /// <param name="t0">The curve parameter at the start of the span.</param>
     /// <param name="t1">The curve parameter at the end of the span.</param>
     /// <param name="left">The curve point at <paramref name="t0"/>, carried down so each level evaluates one new point.</param>
@@ -191,9 +277,10 @@ public sealed class CubicBezierLineSegment : ILineSegment
     /// <param name="p1">The first control point of the cubic.</param>
     /// <param name="p2">The second control point of the cubic.</param>
     /// <param name="p3">The end point of the cubic.</param>
-    /// <param name="output">The builder receiving the appended points.</param>
+    /// <param name="flatnessSqrTolerance">The squared flatness tolerance of the cubic (<see cref="GetFlatnessSqrTolerance"/>).</param>
+    /// <param name="output">The receiver of the appended points.</param>
     /// <param name="depth">The current recursion depth; used to bound the subdivision.</param>
-    private static void SubdivideAndAppend(
+    private static void SubdivideAndAppend<TSink>(
         float t0,
         float t1,
         Vector2 left,
@@ -202,8 +289,10 @@ public sealed class CubicBezierLineSegment : ILineSegment
         Vector2 p1,
         Vector2 p2,
         Vector2 p3,
-        ref FlattenedPointBuilder output,
+        float flatnessSqrTolerance,
+        ref TSink output,
         int depth)
+        where TSink : struct, IPointSink
     {
         // Normal finite curves reach the flatness test first. The limit prevents unbounded
         // recursion for extreme input.
@@ -218,15 +307,17 @@ public sealed class CubicBezierLineSegment : ILineSegment
         // Compare the curve midpoint with the midpoint of the candidate line. An S-shaped cubic
         // can cross its chord at the root midpoint while still bending on both sides. Subdivide the
         // root once before trusting this test so the two bends are tested separately.
-        Vector2 chordMid = (left + right) * 0.5F;
-        if (depth > 0 && (mid - chordMid).LengthSquared() <= FlatnessSqrTolerance)
+        // Each end is halved before the sum, so two ends near the largest float do not overflow to infinity,
+        // which would fail the flatness test at every depth. Halving is exact, so the midpoint is the same value.
+        Vector2 chordMid = (left * 0.5F) + (right * 0.5F);
+        if (depth > 0 && (mid - chordMid).LengthSquared() <= flatnessSqrTolerance)
         {
             return;
         }
 
-        SubdivideAndAppend(t0, midT, left, mid, p0, p1, p2, p3, ref output, depth + 1);
+        SubdivideAndAppend(t0, midT, left, mid, p0, p1, p2, p3, flatnessSqrTolerance, ref output, depth + 1);
         output.Add((PointF)mid);
-        SubdivideAndAppend(midT, t1, mid, right, p0, p1, p2, p3, ref output, depth + 1);
+        SubdivideAndAppend(midT, t1, mid, right, p0, p1, p2, p3, flatnessSqrTolerance, ref output, depth + 1);
     }
 
     /// <summary>
@@ -279,6 +370,58 @@ public sealed class CubicBezierLineSegment : ILineSegment
         }
 
         return RectangleF.FromLTRB(minX, minY, maxX, maxY);
+    }
+
+    /// <summary>
+    /// Appends the flattened points to a <see cref="FlattenedPointBuilder"/>.
+    /// </summary>
+    /// <param name="builder">The builder.</param>
+    private struct BuilderSink(FlattenedPointBuilder builder) : IPointSink
+    {
+        /// <summary>
+        /// The builder that holds the points.
+        /// </summary>
+        public FlattenedPointBuilder Builder = builder;
+
+        /// <inheritdoc />
+        public void Add(PointF point) => this.Builder.Add(point);
+    }
+
+    /// <summary>
+    /// Accumulates the bounds of the flattened points with the same operations as <see cref="CalculateBounds"/>.
+    /// </summary>
+    private struct BoundsSink : IPointSink
+    {
+        private float minX;
+        private float minY;
+        private float maxX;
+        private float maxY;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="BoundsSink"/> struct.
+        /// </summary>
+        public BoundsSink()
+        {
+            this.minX = float.MaxValue;
+            this.minY = float.MaxValue;
+            this.maxX = float.MinValue;
+            this.maxY = float.MinValue;
+        }
+
+        /// <inheritdoc />
+        public void Add(PointF point)
+        {
+            this.minX = MathF.Min(this.minX, point.X);
+            this.minY = MathF.Min(this.minY, point.Y);
+            this.maxX = MathF.Max(this.maxX, point.X);
+            this.maxY = MathF.Max(this.maxY, point.Y);
+        }
+
+        /// <summary>
+        /// Gets the bounds of the points received.
+        /// </summary>
+        /// <returns>The axis-aligned bounds.</returns>
+        public readonly RectangleF ToBounds() => RectangleF.FromLTRB(this.minX, this.minY, this.maxX, this.maxY);
     }
 
     /// <summary>

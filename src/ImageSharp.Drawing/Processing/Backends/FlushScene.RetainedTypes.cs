@@ -552,8 +552,9 @@ internal sealed partial class FlushScene
         /// Initializes a new instance of the <see cref="ApplySceneItem"/> class.
         /// </summary>
         /// <param name="operation">The image processing operation.</param>
-        /// <param name="inputRect">The canvas-local rectangle containing the source pixels supplied to the operation.</param>
-        /// <param name="outputRect">The canvas-local bounds within which the processed pixels are written.</param>
+        /// <param name="effect">The layer effect that the operation implements, or <see langword="null"/> for a direct Apply operation.</param>
+        /// <param name="inputRect">The absolute rectangle containing the source pixels supplied to the operation.</param>
+        /// <param name="outputRect">The absolute bounds within which the processed pixels are written.</param>
         /// <param name="readOffset">The offset subtracted from <paramref name="inputRect"/> when reading the source pixels.</param>
         /// <param name="brushOffset">The offset used by the runtime image brush.</param>
         /// <param name="graphicsOptions">The graphics options used by the apply item.</param>
@@ -565,6 +566,7 @@ internal sealed partial class FlushScene
         /// <param name="ownerLayer">The layer that owned this item when it was recorded.</param>
         public ApplySceneItem(
             Action<IImageProcessingContext> operation,
+            LayerEffect? effect,
             Rectangle inputRect,
             Rectangle outputRect,
             Point readOffset,
@@ -578,6 +580,7 @@ internal sealed partial class FlushScene
             DrawingCanvasLayer? ownerLayer)
         {
             this.Operation = operation;
+            this.Effect = effect;
             this.InputRect = inputRect;
             this.OutputRect = outputRect;
             this.ReadOffset = readOffset;
@@ -597,12 +600,18 @@ internal sealed partial class FlushScene
         public Action<IImageProcessingContext> Operation { get; }
 
         /// <summary>
-        /// Gets the canvas-local rectangle containing the source pixels supplied to the operation.
+        /// Gets the layer effect that <see cref="Operation"/> implements, or <see langword="null"/> for a direct Apply
+        /// operation.
+        /// </summary>
+        public LayerEffect? Effect { get; }
+
+        /// <summary>
+        /// Gets the absolute rectangle containing the source pixels supplied to the operation.
         /// </summary>
         public Rectangle InputRect { get; }
 
         /// <summary>
-        /// Gets the canvas-local bounds within which the processed pixels are written.
+        /// Gets the absolute bounds within which the processed pixels are written.
         /// </summary>
         public Rectangle OutputRect { get; }
 

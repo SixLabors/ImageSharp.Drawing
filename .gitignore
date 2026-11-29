@@ -222,6 +222,9 @@ artifacts/
 # Tests
 **/Images/ActualOutput
 
+# External SVG conformance tests, fetched by tests/SvgTools/fetch-resvg-tests.cs
+/tests/Images/External/
+
 # sample output
 /samples/DrawShapesWithImageSharp/Output/**
 

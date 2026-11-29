@@ -18,6 +18,21 @@ public class ArcLineSegmentTest
         Assert.Equal(30, segment.EndPoint.Y, 5F);
     }
 
+    [Theory]
+    [InlineData(1e7F)]
+    [InlineData(3.4e37F)]
+    public void ExtremeRadius_FlattensToABoundedNumberOfPoints(float radius)
+    {
+        // SVG "M 10 10 A <radius> 20 15 1 0 80 90": the radii scale up to reach the end point, and the half ellipse
+        // reaches about 1.4 times the radius from the origin. Its four cubics give at most 2^11 points each.
+        ArcLineSegment segment = new(new PointF(10, 10), new PointF(80, 90), new SizeF(radius, 20), 15, true, false);
+        PointF[] points = Flatten(segment);
+
+        Assert.InRange(points.Length, 2, (4 << 11) + 1);
+        Assert.Equal(new PointF(10, 10), points[0]);
+        Assert.Equal(new PointF(80, 90), points[^1]);
+    }
+
     [Fact]
     public void CheckZeroRadii()
     {
