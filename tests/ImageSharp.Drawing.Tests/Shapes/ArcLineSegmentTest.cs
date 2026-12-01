@@ -41,6 +41,19 @@ public class ArcLineSegmentTest
         }
     }
 
+    [Theory]
+    [InlineData(100000F)]
+    [InlineData(10000000F)]
+    public void FarFromOrigin_HasNoMorePointsThanNearOrigin(float offset)
+    {
+        // Far from the origin, single precision places points less exactly than near the origin,
+        // so the same arc cannot need more points there.
+        ArcLineSegment near = new(new PointF(0, 0), new SizeF(100, 50), 15, 0, 270);
+        ArcLineSegment far = new(new PointF(offset, offset), new SizeF(100, 50), 15, 0, 270);
+
+        Assert.InRange(far.LinearVertexCount(Vector2.One), 2, near.LinearVertexCount(Vector2.One));
+    }
+
     private static PointF[] Flatten(ArcLineSegment segment)
     {
         PointF[] points = new PointF[segment.LinearVertexCount(Vector2.One)];
