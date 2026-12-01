@@ -123,7 +123,25 @@ public sealed class CubicBezierLineSegment : ILineSegment
         pointList.Add(left);
         pointList.Add(right);
 
-        FindDrawingPoints(curveIndex, 0, 1, pointList, 1, controlPoints, 0);
+        // The subdivision test normalizes the difference of two curve points. The curve stays inside the hull of
+        // its control points, so each component of a difference is at most twice their largest coordinate. The
+        // squared length of a difference overflows to infinity when its length is more than about 1.8E19.
+        // Normalize then gives a zero vector, the test always subdivides, and one cubic near float.MaxValue
+        // flattens to millions of points. A direction does not depend on the length of its vector, so the
+        // differences of a cubic with coordinates more than 1E18 are scaled down before they are normalized.
+        // Other cubics use a scale of one, which keeps their direction test unchanged. A difference of two
+        // coordinates with opposite signs near float.MaxValue overflows before the scale. Its direction is NaN,
+        // so only the root span of the cubic subdivides there.
+        int nodeIndex = curveIndex * 3;
+        float extent = 0;
+        for (int i = nodeIndex; i < nodeIndex + 4; i++)
+        {
+            extent = MathF.Max(extent, MathF.Max(MathF.Abs(controlPoints[i].X), MathF.Abs(controlPoints[i].Y)));
+        }
+
+        float directionScale = extent > 1E18F ? 1F / extent : 1F;
+
+        FindDrawingPoints(curveIndex, 0, 1, pointList, 1, controlPoints, directionScale, 0);
 
         return pointList;
     }
@@ -135,6 +153,7 @@ public sealed class CubicBezierLineSegment : ILineSegment
         List<PointF> pointList,
         int insertionIndex,
         PointF[] controlPoints,
+        float directionScale,
         int depth)
     {
         // max recursive depth for control points, means this is approx the max number of points discoverable
@@ -154,17 +173,17 @@ public sealed class CubicBezierLineSegment : ILineSegment
         float midT = (t0 + t1) / 2;
         Vector2 mid = CalculateBezierPoint(curveIndex, midT, controlPoints);
 
-        var leftDirection = Vector2.Normalize(left - mid);
-        var rightDirection = Vector2.Normalize(right - mid);
+        var leftDirection = Vector2.Normalize((left - mid) * directionScale);
+        var rightDirection = Vector2.Normalize((right - mid) * directionScale);
 
         if (Vector2.Dot(leftDirection, rightDirection) > DivisionThreshold || Math.Abs(midT - 0.5f) < 0.0001f)
         {
             int pointsAddedCount = 0;
 
-            pointsAddedCount += FindDrawingPoints(curveIndex, t0, midT, pointList, insertionIndex, controlPoints, depth + 1);
+            pointsAddedCount += FindDrawingPoints(curveIndex, t0, midT, pointList, insertionIndex, controlPoints, directionScale, depth + 1);
             pointList.Insert(insertionIndex + pointsAddedCount, mid);
             pointsAddedCount++;
-            pointsAddedCount += FindDrawingPoints(curveIndex, midT, t1, pointList, insertionIndex + pointsAddedCount, controlPoints, depth + 1);
+            pointsAddedCount += FindDrawingPoints(curveIndex, midT, t1, pointList, insertionIndex + pointsAddedCount, controlPoints, directionScale, depth + 1);
 
             return pointsAddedCount;
         }

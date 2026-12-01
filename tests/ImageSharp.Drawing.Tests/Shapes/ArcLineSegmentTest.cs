@@ -38,4 +38,15 @@ public class ArcLineSegmentTest
             Assert.Equal(10, point.Y);
         }
     }
+
+    [Fact]
+    public void NearFloatMax_HasNoMorePointsThanAtSmallScale()
+    {
+        // The arc is drawn as cubics whose subdivision compares directions, and directions do not depend
+        // on the scale of the arc. The same arc near float.MaxValue cannot need more points.
+        int small = new ArcLineSegment(new(0, 0), new(1000, 500), 15, 0, 270).Flatten().Length;
+        int huge = new ArcLineSegment(new(0, 0), new(1E37F, 5E36F), 15, 0, 270).Flatten().Length;
+
+        Assert.InRange(huge, 2, small);
+    }
 }
