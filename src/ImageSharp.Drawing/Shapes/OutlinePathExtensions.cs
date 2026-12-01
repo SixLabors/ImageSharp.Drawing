@@ -135,6 +135,21 @@ public static class OutlinePathExtensions
             return path.GenerateOutline(width, jointStyle, endCapStyle);
         }
 
+        // Pattern elements are lengths, so the walker below uses the magnitude of each element. A NaN element,
+        // a pattern without length, or a width that is not finite gives target lengths that the walker cannot
+        // reach. Outline the path without dashes, as for a pattern with fewer than two elements.
+        float patternLength = 0;
+        for (int j = 0; j < pattern.Length; j++)
+        {
+            patternLength += MathF.Abs(pattern[j]);
+        }
+
+        if (!(patternLength > 0) || !float.IsFinite(width))
+        {
+            return path.GenerateOutline(width, jointStyle, endCapStyle);
+        }
+
+        float requestedWidth = width;
         width = CalculateScalingMatrix(width, out Matrix3x2 scaleUpMartrix, out Matrix3x2 scaleDownMartrix);
 
         IEnumerable<ISimplePath> paths = path.Transform(scaleUpMartrix).Flatten();
@@ -144,7 +159,7 @@ public static class OutlinePathExtensions
         foreach (ISimplePath p in paths)
         {
             bool online = !startOff;
-            float targetLength = pattern[0] * width;
+            float targetLength = MathF.Abs(pattern[0]) * width;
             int patternPos = 0;
             ReadOnlySpan<PointF> points = p.Points.Span;
 
@@ -158,13 +173,40 @@ public static class OutlinePathExtensions
             int i = 0;
             Vector2 currentPoint = points[0];
 
+            // The least distance to the target point reached on the current edge, and the number of
+            // pattern elements in a row that split the edge without reaching a lesser distance.
+            float closestDistToNext = float.PositiveInfinity;
+            int stalledElements = 0;
+
             while (i < pCount)
             {
                 int next = (i + 1) % points.Length;
                 Vector2 targetPoint = points[next];
                 float distToNext = Vector2.Distance(currentPoint, targetPoint);
+
+                // A point that is not finite, or a distance that overflows, gives a distance that the
+                // walker cannot advance along.
+                if (!float.IsFinite(distToNext))
+                {
+                    return path.GenerateOutline(requestedWidth, jointStyle, endCapStyle);
+                }
+
                 if (distToNext > targetLength)
                 {
+                    // Far from the origin, the split point can round back to the current point, or to a point
+                    // that is not nearer to the target point. A zero-length element alone does not advance either,
+                    // but the next element does. One whole pattern without advance means that the pattern cannot
+                    // be resolved at this magnitude, and the walker would toggle between the elements without end.
+                    if (distToNext < closestDistToNext)
+                    {
+                        closestDistToNext = distToNext;
+                        stalledElements = 0;
+                    }
+                    else if (++stalledElements > pattern.Length)
+                    {
+                        return path.GenerateOutline(requestedWidth, jointStyle, endCapStyle);
+                    }
+
                     // find a point between the 2
                     float t = targetLength / distToNext;
 
@@ -186,7 +228,7 @@ public static class OutlinePathExtensions
 
                     // next length
                     patternPos = (patternPos + 1) % pattern.Length;
-                    targetLength = pattern[patternPos] * width;
+                    targetLength = MathF.Abs(pattern[patternPos]) * width;
                 }
                 else if (distToNext <= targetLength)
                 {
@@ -194,6 +236,8 @@ public static class OutlinePathExtensions
                     currentPoint = targetPoint;
                     i++;
                     targetLength -= distToNext;
+                    closestDistToNext = float.PositiveInfinity;
+                    stalledElements = 0;
                 }
             }
 
