@@ -173,7 +173,18 @@ public sealed class CubicBezierLineSegment : ILineSegment
                 output.Add((PointF)p0);
             }
 
-            SubdivideAndAppend(0F, 1F, p0, p3, p0, p1, p2, p3, ref output, 0);
+            // The flatness test compares the curve midpoint with the chord midpoint. Both are sums of products of
+            // the control points, so in single precision each carries a rounding error of a few units in the last
+            // place of the largest coordinate m (one unit is at most m * 2^-23). The measured deviation can then be
+            // wrong by about m * 2^-21, which is more than the constant tolerance when m is more than 2^15. With a
+            // tolerance less than this error, flat spans fail the test at almost every depth and the subdivision runs
+            // to its depth limit, so the tolerance never goes below the error. Up to m = 32768 the constant tolerance
+            // applies unchanged. When the squared error overflows to infinity, every span after the root is accepted.
+            Vector2 extent = Vector2.Max(Vector2.Max(Vector2.Abs(p0), Vector2.Abs(p1)), Vector2.Max(Vector2.Abs(p2), Vector2.Abs(p3)));
+            float roundingError = MathF.Max(extent.X, extent.Y) * (1F / (1 << 21));
+            float flatnessSqrTolerance = MathF.Max(FlatnessSqrTolerance, roundingError * roundingError);
+
+            SubdivideAndAppend(0F, 1F, p0, p3, p0, p1, p2, p3, flatnessSqrTolerance, ref output, 0);
             output.Add((PointF)p3);
         }
 
@@ -191,6 +202,7 @@ public sealed class CubicBezierLineSegment : ILineSegment
     /// <param name="p1">The first control point of the cubic.</param>
     /// <param name="p2">The second control point of the cubic.</param>
     /// <param name="p3">The end point of the cubic.</param>
+    /// <param name="flatnessSqrTolerance">The squared midpoint-to-chord error accepted for this cubic.</param>
     /// <param name="output">The builder receiving the appended points.</param>
     /// <param name="depth">The current recursion depth; used to bound the subdivision.</param>
     private static void SubdivideAndAppend(
@@ -202,6 +214,7 @@ public sealed class CubicBezierLineSegment : ILineSegment
         Vector2 p1,
         Vector2 p2,
         Vector2 p3,
+        float flatnessSqrTolerance,
         ref FlattenedPointBuilder output,
         int depth)
     {
@@ -218,15 +231,17 @@ public sealed class CubicBezierLineSegment : ILineSegment
         // Compare the curve midpoint with the midpoint of the candidate line. An S-shaped cubic
         // can cross its chord at the root midpoint while still bending on both sides. Subdivide the
         // root once before trusting this test so the two bends are tested separately.
+        // A point that is not finite gives a NaN deviation or tolerance. Such a span cannot be placed,
+        // so the negated comparison accepts it instead of subdividing it to the depth limit.
         Vector2 chordMid = (left + right) * 0.5F;
-        if (depth > 0 && (mid - chordMid).LengthSquared() <= FlatnessSqrTolerance)
+        if (depth > 0 && !((mid - chordMid).LengthSquared() > flatnessSqrTolerance))
         {
             return;
         }
 
-        SubdivideAndAppend(t0, midT, left, mid, p0, p1, p2, p3, ref output, depth + 1);
+        SubdivideAndAppend(t0, midT, left, mid, p0, p1, p2, p3, flatnessSqrTolerance, ref output, depth + 1);
         output.Add((PointF)mid);
-        SubdivideAndAppend(midT, t1, mid, right, p0, p1, p2, p3, ref output, depth + 1);
+        SubdivideAndAppend(midT, t1, mid, right, p0, p1, p2, p3, flatnessSqrTolerance, ref output, depth + 1);
     }
 
     /// <summary>
