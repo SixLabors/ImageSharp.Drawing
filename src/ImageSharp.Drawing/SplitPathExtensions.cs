@@ -286,9 +286,16 @@ public static class SplitPathExtensions
     /// <param name="segments">The list receiving the emitted sub-paths.</param>
     private static void FlushBuffer(List<PointF> buffer, List<IPath> segments)
     {
-        // Spans whose first and last points coincide have no drawable extent
-        // (or would form a degenerate loop), so they are dropped.
-        if (buffer.Count >= 2 && buffer[0] != buffer[^1])
+        if (buffer.Count < 2)
+        {
+            return;
+        }
+
+        // A two-point span whose endpoints coincide is a zero-length dash.
+        // Round and square caps can stroke that span as a dot, so it is kept.
+        // A longer span whose first and last points coincide is a closed loop
+        // and is dropped.
+        if (buffer.Count == 2 || buffer[0] != buffer[^1])
         {
             segments.Add(new Path(new LinearLineSegment([.. buffer])));
         }

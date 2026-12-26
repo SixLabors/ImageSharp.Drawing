@@ -68,6 +68,29 @@ public class DefaultRasterizerStrokeTests
     }
 
     /// <summary>
+    /// Checks that a zero-length dash pattern with round caps draws a dot at each dash.
+    /// </summary>
+    [Fact]
+    public void Draw_ZeroLengthDashPattern_RoundCap_CoversDashPoints()
+    {
+        using Image<Rgba32> image = new(48, 32, Color.White.ToPixel<Rgba32>());
+        Path path = new(new LinearLineSegment(new PointF(8, 16), new PointF(40, 16)));
+        PatternPen pen = new(new PenOptions(Color.Black, 4F, [0F, 2F])
+        {
+            StrokeOptions = new StrokeOptions { LineCap = LineCap.Round },
+        });
+
+        image.Mutate(context => context.Paint(canvas => canvas.Draw(pen, path)));
+
+        Rgba32 white = Color.White.ToPixel<Rgba32>();
+        Assert.NotEqual(white, image[8, 16]);
+        Assert.NotEqual(white, image[16, 16]);
+        Assert.NotEqual(white, image[24, 16]);
+        Assert.NotEqual(white, image[32, 16]);
+        Assert.Equal(white, image[12, 16]);
+    }
+
+    /// <summary>
     /// Draws the dashed ellipse from issue 430.
     /// </summary>
     /// <param name="canvas">The canvas to draw on.</param>
