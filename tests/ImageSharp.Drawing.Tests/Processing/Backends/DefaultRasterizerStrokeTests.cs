@@ -91,6 +91,84 @@ public class DefaultRasterizerStrokeTests
     }
 
     /// <summary>
+    /// Checks that zero-length dashes draw nothing with butt caps, for both stroke routes.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ZeroLengthDash_ButtCap_DrawsNothing(bool fill)
+    {
+        Path path = new(new LinearLineSegment(new PointF(20, 40), new PointF(100, 40)));
+
+        using Image<Rgba32> dots = DrawDashes(path, 10F, [0F, 2F], LineCap.Butt, fill);
+        using Image<Rgba32> dashDot = DrawDashes(path, 10F, [2F, 1F, 0F, 1F], LineCap.Butt, fill);
+
+        // The dash covers x = 20 to 40. The zero-length dash is at x = 50.
+        Rgba32 white = Color.White.ToPixel<Rgba32>();
+        Assert.Equal(white, dots[20, 40]);
+        Assert.Equal(white, dots[60, 40]);
+        Assert.NotEqual(white, dashDot[30, 40]);
+        Assert.Equal(white, dashDot[50, 40]);
+    }
+
+    /// <summary>
+    /// Checks that square dots are turned to the direction of the path, for both stroke routes.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ZeroLengthDash_SquareCap_FollowsPathDirection(bool fill)
+    {
+        Path path = new(new LinearLineSegment(new PointF(60, 60), new PointF(100, 100)));
+
+        // The gap is longer than the path, so there is one dot at (60, 60) with half width 10.
+        using Image<Rgba32> image = DrawDashes(path, 20F, [0F, 10F], LineCap.Square, fill);
+
+        // Along the axes the turned square reaches 14 pixels, and its sides cut the corners of an upright one.
+        Rgba32 white = Color.White.ToPixel<Rgba32>();
+        Assert.NotEqual(white, image[72, 60]);
+        Assert.NotEqual(white, image[60, 47]);
+        Assert.Equal(white, image[68, 68]);
+        Assert.Equal(white, image[51, 51]);
+    }
+
+    /// <summary>
+    /// Checks that a zero-length dash keeps its cap where float values are far apart.
+    /// </summary>
+    [Fact]
+    public void ZeroLengthDash_FarFromOrigin_IsKept()
+    {
+        Path path = new(new LinearLineSegment(new PointF(1000000, 0), new PointF(1000100, 0)));
+
+        IPath outline = path.GenerateOutline(10F, [0F, 2F], false, 0F, new StrokeOptions { LineCap = LineCap.Round });
+
+        Assert.Equal(5, outline.Flatten().Count());
+    }
+
+    private static Image<Rgba32> DrawDashes(IPath path, float width, float[] pattern, LineCap cap, bool fill)
+    {
+        PatternPen pen = new(new PenOptions(Color.Black, width, pattern)
+        {
+            StrokeOptions = new StrokeOptions { LineCap = cap },
+        });
+
+        Image<Rgba32> image = new(120, 120, Color.White.ToPixel<Rgba32>());
+        image.Mutate(context => context.Paint(canvas =>
+        {
+            if (fill)
+            {
+                canvas.Fill(pen, path);
+            }
+            else
+            {
+                canvas.Draw(pen, path);
+            }
+        }));
+
+        return image;
+    }
+
+    /// <summary>
     /// Draws the dashed ellipse from issue 430.
     /// </summary>
     /// <param name="canvas">The canvas to draw on.</param>

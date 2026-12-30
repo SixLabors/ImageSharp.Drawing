@@ -31,25 +31,6 @@ public class SplitPathExtensionsTests
     }
 
     [Fact]
-    public void GenerateDashes_ZeroLengthOnElement_EmitsZeroLengthDashes()
-    {
-        // Pattern [0, 2] is a dotted line: each on element has length 0.
-        // A line of length 10 produces dashes at 0, 2, 4, 6 and 8.
-        Path path = new(new LinearLineSegment(new PointF(0, 0), new PointF(10, 0)));
-
-        IPath dashes = path.GenerateDashes(1F, [0F, 2F]);
-        ISimplePath[] subpaths = [.. dashes.Flatten()];
-
-        Assert.Equal(5, subpaths.Length);
-        foreach (ISimplePath dash in subpaths)
-        {
-            ReadOnlySpan<PointF> points = dash.Points.Span;
-            Assert.True(points.Length >= 2);
-            Assert.Equal(points[0], points[^1]);
-        }
-    }
-
-    [Fact]
     public void GenerateDashes_SplitCannotMove_ReturnsPathUnsplit()
     {
         // At x = 10^8 the spacing of float values is 8, so a split one unit along the line

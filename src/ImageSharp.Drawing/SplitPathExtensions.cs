@@ -16,6 +16,10 @@ public static class SplitPathExtensions
     // patterns applied to very long paths.
     private const int MaxPatternSegments = 10000;
 
+    // The length of a kept zero-length dash, as a fraction of the stroke width.
+    // It is too short to see, and long enough to give square caps a direction.
+    private const float ZeroLengthDashScale = 1e-3f;
+
     /// <summary>
     /// Splits the given path into dash segments based on the provided pattern.
     /// Returns a composite path containing only the "on" segments as open sub-paths.
@@ -62,6 +66,27 @@ public static class SplitPathExtensions
     /// <param name="offset">The distance into the dash pattern, expressed as a multiple of <paramref name="strokeWidth"/>.</param>
     /// <returns>A path containing the "on" dash segments.</returns>
     public static IPath GenerateDashes(this IPath path, float strokeWidth, ReadOnlySpan<float> pattern, bool startOff, float offset)
+        => path.GenerateDashes(strokeWidth, pattern, startOff, offset, LineCap.Butt);
+
+    /// <summary>
+    /// Splits the given path into dash segments that are stroked with the given cap.
+    /// Round and square caps give a zero-length dash an extent, so it is emitted as a very short
+    /// segment along the path. With butt caps it draws nothing and is dropped.
+    /// </summary>
+    /// <param name="path">The centerline path to split.</param>
+    /// <param name="strokeWidth">The stroke width (pattern elements are multiples of this).</param>
+    /// <param name="pattern">The dash pattern. Each element is a multiple of <paramref name="strokeWidth"/>.</param>
+    /// <param name="startOff">Whether the first item in the pattern is off rather than on.</param>
+    /// <param name="offset">The distance into the dash pattern, expressed as a multiple of <paramref name="strokeWidth"/>.</param>
+    /// <param name="lineCap">The cap that the dashes are stroked with.</param>
+    /// <returns>A path containing the "on" dash segments.</returns>
+    internal static IPath GenerateDashes(
+        this IPath path,
+        float strokeWidth,
+        ReadOnlySpan<float> pattern,
+        bool startOff,
+        float offset,
+        LineCap lineCap)
     {
         if (pattern.Length < 2)
         {
@@ -241,9 +266,17 @@ public static class SplitPathExtensions
 
                 if (online)
                 {
-                    buffer.Add(current);
-                    buffer.Add(split);
-                    FlushBuffer(buffer, segments);
+                    if (lineCap != LineCap.Butt && targetLength <= eps && buffer.Count == 0)
+                    {
+                        PointF dashEnd = GetZeroLengthDashEnd(current, (next - current) / segLen, strokeWidth);
+                        segments.Add(new Path(new LinearLineSegment(current, dashEnd)));
+                    }
+                    else
+                    {
+                        buffer.Add(current);
+                        buffer.Add(split);
+                        FlushBuffer(buffer, segments);
+                    }
                 }
 
                 buffer.Clear();
@@ -280,22 +313,31 @@ public static class SplitPathExtensions
     }
 
     /// <summary>
+    /// Gets the end point of the short segment that stands for a zero-length dash.
+    /// </summary>
+    /// <param name="start">The position of the dash.</param>
+    /// <param name="direction">The unit direction of the path at that position.</param>
+    /// <param name="strokeWidth">The stroke width.</param>
+    /// <returns>The end point.</returns>
+    private static PointF GetZeroLengthDashEnd(Vector2 start, Vector2 direction, float strokeWidth)
+    {
+        // Far from the origin the segment must span a few float steps, or both ends round to the same point.
+        float magnitude = MathF.Max(MathF.Abs(start.X), MathF.Abs(start.Y));
+        float step = MathF.BitIncrement(magnitude) - magnitude;
+
+        return start + (direction * MathF.Max(strokeWidth * ZeroLengthDashScale, step * 4F));
+    }
+
+    /// <summary>
     /// Emits the buffered dash span as an open sub-path.
     /// </summary>
     /// <param name="buffer">The accumulated dash span points.</param>
     /// <param name="segments">The list receiving the emitted sub-paths.</param>
     private static void FlushBuffer(List<PointF> buffer, List<IPath> segments)
     {
-        if (buffer.Count < 2)
-        {
-            return;
-        }
-
-        // A two-point span whose endpoints coincide is a zero-length dash.
-        // Round and square caps can stroke that span as a dot, so it is kept.
-        // A longer span whose first and last points coincide is a closed loop
-        // and is dropped.
-        if (buffer.Count == 2 || buffer[0] != buffer[^1])
+        // Spans whose first and last points coincide have no drawable extent
+        // (or would form a degenerate loop), so they are dropped.
+        if (buffer.Count >= 2 && buffer[0] != buffer[^1])
         {
             segments.Add(new Path(new LinearLineSegment([.. buffer])));
         }

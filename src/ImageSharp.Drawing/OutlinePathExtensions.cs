@@ -156,7 +156,7 @@ public static class OutlinePathExtensions
             return path.GenerateOutline(width, strokeOptions);
         }
 
-        IPath dashed = path.GenerateDashes(width, pattern, startOff, offset);
+        IPath dashed = path.GenerateDashes(width, pattern, startOff, offset, strokeOptions.LineCap);
 
         // GenerateDashes returns the original path when the pattern is degenerate
         // or when segmentation would exceed safety limits; stroke it as solid.
