@@ -765,7 +765,12 @@ internal sealed class DrawingCanvasBatcher<TPixel>
             {
                 // Dashing changes the subject geometry, so it must be done before the backend
                 // retains raster payload for the stroke command.
-                sourcePath = sourcePath.GenerateDashes(pen.StrokeWidth, pen.StrokePattern.Span, pen.StrokePatternOffset);
+                sourcePath = sourcePath.GenerateDashes(
+                    pen.StrokeWidth,
+                    pen.StrokePattern.Span,
+                    startOff: false,
+                    pen.StrokePatternOffset,
+                    pen.StrokeOptions.LineCap);
             }
 
             // Position-independent brushes return themselves untransformed, so only dashing
